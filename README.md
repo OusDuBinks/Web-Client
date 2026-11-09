@@ -1,6 +1,3 @@
-Voici le contenu complet du fichier **`README.md`** à placer à la racine de votre dépôt. Il répond scrupuleusement à l'ensemble des exigences du sujet (prérequis, installation, configuration, démarrage, architecture et rôles).
-
-```markdown
 # 💣 Bomberman Multijoueur — Master MIASHS
 
 Projet réalisé dans le cadre du Master MIASHS. Il s'agit d'un jeu Bomberman multijoueur en temps réel fonctionnant dans le navigateur, basé sur une architecture client-serveur autoritaire.
