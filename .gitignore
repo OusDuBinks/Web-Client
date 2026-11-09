@@ -1,0 +1,66 @@
+# ==============================================================================
+# PROJET BOMBERMAN MIASHS - .gitignore
+# ==============================================================================
+
+# =========================
+# 1. DÉPENDANCES NODE.JS
+# =========================
+# Ne JAMAIS versionner les modules, chaque développeur doit faire "npm install"
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# =========================
+# 2. VARIABLES D'ENVIRONNEMENT & SECRETS
+# =========================
+# Fichiers contenant les identifiants MongoDB et les ports locaux
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+# (Optionnel : laissez .env.example dans git pour que l'équipe sache quoi remplir)
+
+# =========================
+# 3. BUILD FRONTEND (VUE.JS)
+# =========================
+# Dossier généré lors de la compilation pour la production (npm run build)
+dist/
+dist-ssr/
+*.tsbuildinfo
+
+# =========================
+# 4. LOGS & FICHIERS TEMPORAIRES
+# =========================
+logs/
+*.log
+coverage/
+.nyc_output/
+
+# =========================
+# 5. SYSTÈMES D'EXPLOITATION
+# =========================
+# Fichiers générés automatiquement par macOS et Windows
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# =========================
+# 6. ÉDITEURS DE CODE (IDE)
+# =========================
+# Fichiers de configuration personnels VS Code, WebStorm, etc.
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
