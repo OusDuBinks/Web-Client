@@ -1,4 +1,4 @@
-const Game = require('../gameEngine/Game');
+const Game = require('../gameEngine/game');
 const startGameLoop = require('../gameEngine/gameLoop');
 
 // Variable globale temporaire pour stocker les parties en cours
