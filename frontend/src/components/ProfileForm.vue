@@ -2,8 +2,9 @@
 import { computed } from 'vue'
 import { PLAYER_COLORS } from '@/utils/colors'
 import { isValidPseudo } from '@/utils/format'
+import { playColorSelect } from '@/utils/sound'
 
-// Champs pseudo + couleur, réutilisés sur l'accueil et dans le salon
+// Liaison bidirectionnelle avec le formulaire parent
 const pseudo = defineModel('pseudo', { type: String, default: '' })
 const color = defineModel('color', { type: String, default: 'white' })
 
@@ -12,6 +13,7 @@ const props = defineProps({
   idPrefix: { type: String, default: 'profile' },
 })
 
+// Affiche une erreur si le pseudo ne respecte pas le format attendu
 const pseudoError = computed(() =>
   props.showErrors && !isValidPseudo(pseudo.value)
     ? 'Le pseudo doit contenir 2 à 16 caractères (lettres, chiffres, - ou _).'
@@ -21,6 +23,7 @@ const pseudoError = computed(() =>
 
 <template>
   <div class="profile-form">
+    <!-- Champ texte pour le pseudo -->
     <div class="field">
       <label :for="`${idPrefix}-pseudo`">Pseudo</label>
       <input
@@ -37,6 +40,7 @@ const pseudoError = computed(() =>
       <p v-if="pseudoError" :id="`${idPrefix}-pseudo-error`" class="error-text">{{ pseudoError }}</p>
     </div>
 
+    <!-- Sélection de la couleur via boutons radio -->
     <fieldset class="colors">
       <legend class="label">Couleur du personnage</legend>
       <div class="swatches">
@@ -52,6 +56,7 @@ const pseudoError = computed(() =>
             type="radio"
             :name="`${idPrefix}-color`"
             :value="c.id"
+            @change="playColorSelect"
           />
           <span class="color-dot" :style="{ background: c.hex }" aria-hidden="true"></span>
           <span>{{ c.label }}</span>
@@ -106,7 +111,7 @@ const pseudoError = computed(() =>
   background: rgb(255 138 31 / 0.12);
 }
 
-/* Le bouton radio est masqué : on reporte le focus clavier sur l'étiquette */
+/* Reporte le contour de focus clavier sur la case visible */
 .swatch:has(input:focus-visible) {
   outline: 3px solid var(--accent-2);
   outline-offset: 2px;

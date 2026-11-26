@@ -10,6 +10,7 @@ import { session } from '@/stores/session'
         <span aria-hidden="true">💣</span> Bomberman
       </RouterLink>
 
+      <!-- Liens de navigation (le lien vers le salon apparaît s'il est actif) -->
       <nav aria-label="Navigation principale">
         <ul>
           <li><RouterLink :to="{ name: 'home' }">Accueil</RouterLink></li>
@@ -22,6 +23,7 @@ import { session } from '@/stores/session'
         </ul>
       </nav>
 
+      <!-- Indicateur de connexion Socket.IO -->
       <span
         v-if="session.roomId"
         class="status"

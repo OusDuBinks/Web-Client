@@ -1,159 +1,118 @@
-# 💣 Bomberman Multijoueur — Master MIASHS
+# Bomberman Multijoueur 
 
-Projet réalisé dans le cadre du Master MIASHS. Il s'agit d'un jeu Bomberman multijoueur en temps réel fonctionnant dans le navigateur, basé sur une architecture client-serveur autoritaire.
-
----
-
-## 🚀 Présentation du Projet
-
-* **Multijoueur en temps réel :** Plusieurs joueurs s'affrontent depuis des machines distinctes via Internet/Réseau local (synchronisation via WebSockets).
-* **Moteur Graphique Client :** Rendu fluide 2D sur `<canvas>` intégrant les animations des joueurs, bombes, blocs et bonus.
-* **Scoreboard Intégré :** Page dédiée en HTML/CSS/JS natif exploitant les données enregistrées dans MongoDB.
-* **Architecture :** Monorepo séparé en deux modules (`backend` / `frontend`).
+Jeu d'action multijoueur en temps reel (2 a 4 joueurs), developpe dans le cadre du **Master MIASHS** (Developpement Client Web 2).
 
 ---
 
-## 🛠️ Stack Technique
+## Architecture Technique
 
-* **Frontend :** Vue 3 (Composition API), Pixi.js (Moteur graphique Canvas), Vue Router, Socket.IO Client.
-* **Backend :** Node.js, Express.js, Socket.IO (Serveur autoritaire 60 FPS).
-* **Base de données :** MongoDB (avec l'ODM Mongoose).
+Le projet repose sur une architecture **client-serveur autoritaire** separee en deux applications au sein d'un meme depot :
 
----
+- **Frontend (`frontend/`) :** Vue.js 3 (Composition API), Vue Router, rendu graphique 2D sur `<canvas>` (60 FPS avec interpolation *Lerp*), effets sonores synthetises via Web Audio API, et tableau des scores en HTML/CSS/JS.
+- **Backend (`backend/`) :** Node.js, Express, Socket IO (boucle de simulation serveur a 30 ticks/seconde) et MongoDB Atlas via Mongoose pour la persistance des classements et de l'historique des parties.
 
-## 📋 Prérequis
-
-Avant de lancer le projet, assurez-vous d'avoir installé sur votre machine :
-
-1. **Node.js** (v18.0.0 ou supérieure) — [Télécharger Node.js](https://nodejs.org/)
-2. **npm** (inclus automatiquement avec Node.js)
-3. **MongoDB** :
-   * Soit une instance **MongoDB Community Server** installée en local (port par défaut : `27017`).
-   * Soit un cluster cloud **MongoDB Atlas** (fournir le lien de connexion dans le `.env`).
-
----
-
-## ⚙️ Configuration des Variables d'Environnement
-
-Le projet utilise des fichiers `.env` pour gérer la configuration locale.
-
-### 1. Configuration du Backend (`backend/.env`)
-Créez un fichier `.env` dans le dossier `backend/` avec les variables suivantes :
-
-```env
-PORT=3000
-MONGODB_URI=mongodb://localhost:27017/bomberman
-CLIENT_URL=http://localhost:5173
+```text
+Web-Client/
+├── backend/
+│   └── src/
+│       ├── config/db.js               # Connexion MongoDB Atlas
+│       ├── controllers/               # Logique metier de l'API REST
+│       ├── gameEngine/                # Moteur autoritaire (Game.js) et boucle 30 FPS (gameLoop.js)
+│       ├── models/                    # Schemas Mongoose (Player, GameHistory)
+│       ├── routes/                    # Endpoints Express (/api/scores/...)
+│       ├── sockets/socketHandler.js   # Gestion des salons, role d'hote et evenements temps reel
+│       └── server.js                  # Point d'entree serveur HTTP + Socket.IO
+└── frontend/
+    └── src/
+        ├── assets/main.css            # Charte graphique globale et accessibilite
+        ├── components/                # Navigation, formulaire profil, HUD, Modale fin, GameCanvas
+        ├── composables/               # Gestion clavier fluide (ZQSD / Fleches / Espace)
+        ├── router/index.js            # Routes et gardes de navigation
+        ├── services/                  # Client Socket.IO et appels REST (fetch)
+        ├── stores/session.js          # Etat reactif global et ecouteurs Socket.IO
+        ├── utils/                     # Logique pure (couleurs, formatage, audio Web Audio API, classement)
+        └── views/                     # Accueil, Salon d'attente, Arene de jeu, Scoreboard, 404
 
 ```
 
-### 2. Configuration du Frontend (`frontend/.env`)
+---
 
-Créez un fichier `.env` dans le dossier `frontend/` avec la variable suivante :
+## Fonctionnalites principales
+
+* **Salons et role d'hote :** Creation de salon avec code partageable, affichage des joueurs presents et prets en temps reel, lancement de la partie reserve a l'hote (a partir de 2 joueurs prets), et blocage des nouvelles entrees lorsqu'une partie est deja en cours.
+* **Moteur de jeu autoritaire :** Grille 11x11 avec murs fixes, caisses destructibles, bombes a retardement, explosions en croix et reactions en chaine, flammes actives pendant toute leur duree et bonus de vitesse, nombre de bombes et portee de flamme.
+* **Audio Web Audio API :** Effets sonores synthetises sans fichier externe (selection de couleur, statut pret, lancement de partie, pose de bombe, explosion, ramassage de bonus, alerte sous 10 secondes et victoire).
+* **Classement et historique :** Enregistrement automatique des resultats dans MongoDB en fin de partie, avec classement triable, recherche par pseudo et historique des matchs.
+
+---
+
+## Repartition des roles
+
+* **Role 1 — Backend Temps Reel & Sockets :** Serveur Node.js/Socket.IO, gestion des salons multi-parties, role d'hote, deplacements et pose de bombes.
+* **Role 2 — Base de donnees & API REST :** Modeles Mongoose (`Player`, `GameHistory`), persistance automatique en fin de partie, endpoints `/api/scores/top` et `/api/scores/history`.
+* **Role 3 — Moteur de rendu & Controles :** Rendu Canvas 2D (theme Dota 2 Techies), interpolation des mouvements (*Lerp*) et gestion clavier anti-repetition.
+* **Role 4 — Frontend UI/UX & Scoreboard :** Routage Vue Router, salon d'attente, HUD en jeu, modale de fin de partie, tableau des scores triable et responsive.
+* **Role 5 — Integration, Game Logic & QA :** Algorithme d'explosion en croix, reaction en chaine, generation aleatoire des bonus, conditions de victoire.
+
+---
+
+## Installation et Lancement
+
+### 1. Prerequis
+
+* **Node.js** (v18 ou superieur)
+* Une URI de connexion **MongoDB Atlas**
+
+### 2. Configuration des variables d'environnement
+
+Creez un fichier `backend/.env` :
+
+```env
+PORT=3000
+MONGODB_URI=mongodb+srv://<utilisateur>:<mot_de_passe>@<cluster>.mongodb.net/bomberman?retryWrites=true&w=majority
+
+```
+
+*(Optionnel)* Creez un fichier `frontend/.env` si le backend tourne sur une autre machine :
 
 ```env
 VITE_BACKEND_URL=http://localhost:3000
 
 ```
 
----
+### 3. Demarrer le Backend et le Frontend
 
-## 📦 Installation & Lancement Rapide
-
-Suivez ces étapes pour installer les dépendances et démarrer l'application.
-
-### Étape 1 : Cloner le dépôt
+Ouvrez deux terminaux :
 
 ```bash
-git clone <URL_DE_VOTRE_DEPOT_GIT>
-cd bomberman-miashs
-
-```
-
-### Étape 2 : Installer et lancer le Backend
-
-Dans un premier terminal :
-
-```bash
-# Entrer dans le dossier backend
+# Terminal 1 : Backend (port 3000)
 cd backend
-
-# Installer les dépendances
 npm install
-
-# Démarrer le serveur en mode développement (avec nodemon)
 npm run dev
-# (ou "node src/index.js" si nodemon n'est pas configuré)
 
 ```
-
-> Le serveur backend s'exécutera sur `http://localhost:3000`.
-
-### Étape 3 : Installer et lancer le Frontend
-
-Dans un second terminal :
 
 ```bash
-# Entrer dans le dossier frontend
+# Terminal 2 : Frontend (port 5173)
 cd frontend
-
-# Installer les dépendances
 npm install
-
-# Démarrer le serveur de développement Vite
 npm run dev
 
 ```
 
-> L'interface web sera accessible sur `http://localhost:5173`.
+Ouvrez ensuite **`http://localhost:5173`** dans 2 a 4 onglets (ou fenetres privees) pour lancer une partie.
 
 ---
 
-## 🎮 Comment Tester en Multijoueur Local
+## Demonstration Multi-PC (Reseau Local)
 
-1. Ouvrez **deux fenêtres ou onglets de navigateur distincts** (ou deux navigateurs différents pour éviter le partage de session) sur `http://localhost:5173`.
-2. Saisissez un pseudonyme dans chaque fenêtre et rejoignez le même salon (Room).
-3. Cliquez sur **Prêt** pour lancer la partie synchronisée.
+Pour jouer depuis plusieurs ordinateurs connectes au meme reseau Wi-Fi :
 
----
+1. Recuperez l'adresse IPv4 locale du PC hebergeant le serveur (ex. `192.168.1.42` via `ipconfig` ou `ifconfig`).
+2. Renseignez `VITE_BACKEND_URL=http://192.168.1.42:3000` dans `frontend/.env`.
+3. Lancez le frontend avec l'option `--host` :
 
-## 📁 Architecture du Code
-
-```text
-bomberman-miashs/
-├── backend/                   # Code Serveur & Base de données
-│   ├── src/
-│   │   ├── config/            # Connexion à MongoDB
-│   │   ├── controllers/       # Logique des endpoints REST
-│   │   ├── gameEngine/        # Moteur de jeu autoritaire (boucle de jeu 60FPS)
-│   │   ├── models/            # Schémas Mongoose (Player, GameHistory)
-│   │   ├── routes/            # Routes API (Scoreboard, Stats)
-│   │   ├── sockets/           # Gestionnaires d'événements Socket.IO
-│   │   └── index.js           # Point d'entrée HTTP & WebSockets
-│   └── .env
-│
-├── frontend/                  # Code Client & Interface Web
-│   ├── src/
-│   │   ├── assets/            # Spritesheets, sons et images du jeu
-│   │   ├── components/        # Composants Vue réutilisables (HUD, Chat, Nav)
-│   │   ├── game/              # Gestionnaire de rendu Pixi.js / Canvas
-│   │   ├── router/            # Configuration de Vue Router
-│   │   ├── services/          # Services API REST et Socket.IO
-│   │   ├── views/             # Pages (Home, Game, Scoreboard)
-│   │   ├── App.vue
-│   │   └── main.js
-│   └── .env
-│
-└── README.md                  # Instructions de déploiement et d'utilisation
-
+```bash
+cd frontend
+npm run dev -- --host
 ```
-
----
-
-## 👥 Composition de l'Équipe et Répartition des Rôles
-
-* **Membre 1 (Lead Backend & Realtime) :** Architecture serveur autoritaire, gestion des Sockets.IO, boucle de jeu backend, détection des collisions et synchronisation des paquets.
-* **Membre 2 (Backend & Database) :** Modélisation MongoDB / Mongoose, création de l'API REST pour les scores, persistance automatique en fin de partie.
-* **Membre 3 (Lead Frontend Canvas) :** Moteur graphique client (Pixi.js), gestion des spritesheets, capture des entrées clavier et interpolation de rendu.
-* **Membre 4 (Frontend UI/UX & Scoreboard) :** Vues Vue.js (Home, Lobby), développement de la page Scoreboard HTML/CSS/JS natif, HUD de jeu et Responsive Design.
-* **Membre 5 (Lead Integration & QA) :** Implémentation des règles de Bonus/Malus, tests d'intégration multi-clients, rédaction du README et préparation de la démo/vidéo de soutenance.

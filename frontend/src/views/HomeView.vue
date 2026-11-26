@@ -2,7 +2,7 @@
 import { ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import ProfileForm from '@/components/ProfileForm.vue'
-import { session, saveProfile } from '@/stores/session'
+import { createRoom, saveProfile, session } from '@/stores/session'
 import { generateRoomCode, isValidPseudo, normalizeRoomCode } from '@/utils/format'
 
 const router = useRouter()
@@ -13,6 +13,7 @@ const roomCode = ref('')
 const showErrors = ref(false)
 const codeError = ref('')
 
+// Vérifie la validité du pseudo et l'enregistre avant d'entrer dans un salon
 function validateProfile() {
   showErrors.value = true
   if (!isValidPseudo(pseudo.value)) {
@@ -23,11 +24,15 @@ function validateProfile() {
   return true
 }
 
-function createRoom() {
+// Crée un nouveau salon avec un code aléatoire et marque l'utilisateur comme créateur/hôte
+function createNewRoom() {
   if (!validateProfile()) return
-  router.push({ name: 'lobby', params: { roomId: generateRoomCode() } })
+  const code = generateRoomCode()
+  createRoom(code)
+  router.push({ name: 'lobby', params: { roomId: code } })
 }
 
+// Rejoint un salon existant à partir du code saisi
 function joinExistingRoom() {
   codeError.value = ''
   if (!validateProfile()) return
@@ -42,6 +47,7 @@ function joinExistingRoom() {
 
 <template>
   <div class="container home">
+    <!-- Présentation du jeu et rappel des touches -->
     <section class="hero">
       <p class="eyebrow">Multijoueur en ligne · 2 à 4 joueurs</p>
       <h1>Posez vos bombes,<br />soyez le dernier debout.</h1>
@@ -57,6 +63,7 @@ function joinExistingRoom() {
       <RouterLink :to="{ name: 'scoreboard' }" class="btn btn-secondary">🏆 Voir le classement</RouterLink>
     </section>
 
+    <!-- Formulaire de profil et boutons de création/accès aux salons -->
     <section class="card play" aria-labelledby="play-title">
       <h2 id="play-title">Jouer</h2>
 
@@ -68,7 +75,7 @@ function joinExistingRoom() {
       />
 
       <div class="actions">
-        <button type="button" class="btn btn-primary btn-block" @click="createRoom">
+        <button type="button" class="btn btn-primary btn-block" @click="createNewRoom">
           Créer un salon
         </button>
 

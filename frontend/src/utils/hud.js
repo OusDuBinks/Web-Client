@@ -1,6 +1,4 @@
-// Logique du HUD (UI-04) : statistiques/bonus des joueurs et détection de fin de partie.
-
-// Valeurs de départ définies dans backend/src/gameEngine/game.js (addPlayer)
+// Valeurs initiales d'un joueur en début de manche
 export const BASE_STATS = { maxBombs: 1, bombPower: 2, speed: 3 }
 
 const STAT_DEFS = [
@@ -9,7 +7,7 @@ const STAT_DEFS = [
   { id: 'speed', icon: '⚡', label: 'Vitesse (Rune de Rapidité)' },
 ]
 
-/** Liste des statistiques d'un joueur ; `boosted` = bonus ramassé (au-dessus de la valeur de départ) */
+// Prépare les statistiques d'un joueur et indique si un bonus a été ramassé
 export function playerStats(player) {
   return STAT_DEFS.map((def) => {
     const value = Number(player?.[def.id] ?? BASE_STATS[def.id])
@@ -17,11 +15,7 @@ export function playerStats(player) {
   })
 }
 
-/**
- * Détermine si la partie est terminée et comment.
- * Retourne null tant que la partie continue, sinon :
- * { reason: 'last-standing' | 'draw' | 'time-up' | 'eliminated', winner, iWon, ranking }
- */
+// Vérifie si la partie est terminée et renvoie le classement final
 export function computeResult(state, myId, serverEnded = false) {
   if (!state) return null
   const players = Object.values(state.players ?? {})
@@ -29,7 +23,7 @@ export function computeResult(state, myId, serverEnded = false) {
 
   const timeUp = serverEnded || state.status === 'ENDED'
   const lastStanding = players.length >= 2 && alive.length <= 1
-  const soloDead = players.length === 1 && alive.length === 0 // partie de test à 1 joueur
+  const soloDead = players.length === 1 && alive.length === 0
 
   if (!timeUp && !lastStanding && !soloDead) return null
 

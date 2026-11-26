@@ -1,6 +1,6 @@
 import { onMounted, onUnmounted } from 'vue'
 
-// Correspondance touches (Flèches / ZQSD) -> directions attendues par le serveur
+// Associe chaque touche clavier à une direction envoyée au serveur
 const KEY_TO_DIR = {
   ArrowUp: 'UP',
   z: 'UP',
@@ -16,12 +16,7 @@ const KEY_TO_DIR = {
   D: 'RIGHT'
 }
 
-/**
- * Gère les contrôles clavier (déplacement continu + pose de bombe).
- * - isEnabled : active ou coupe les contrôles selon l'état de la partie.
- * - canMove : attend que l'animation en cours soit presque finie avant d'envoyer un nouveau pas.
- * - repeatMs : cadence de répétition lorsqu'une direction reste maintenue.
- */
+// Gère les déplacements continus et la pose de bombes au clavier
 export function playerControls({
   onMove,
   onBomb,
@@ -29,12 +24,11 @@ export function playerControls({
   canMove = () => true,
   repeatMs = 140
 }) {
-  // Directions actuellement maintenues et dernière direction sélectionnée
   const pressedKeys = new Set()
   let activeDirection = null
   let moveIntervalId = null
 
-  // Envoie le déplacement uniquement si la partie est active et le mouvement autorisé
+  // Envoie le mouvement au serveur si le joueur peut bouger
   const tryMove = (direction) => {
     if (!direction || !isEnabled() || !canMove()) return
     onMove(direction)
@@ -47,13 +41,14 @@ export function playerControls({
     }
   }
 
-  // Réinitialise l'état des touches (utile au relâchement, au blur ou au démontage)
+  // Remet à zéro les touches enfoncées
   const resetControls = () => {
     pressedKeys.clear()
     activeDirection = null
     stopMovingLoop()
   }
 
+  // Répète le déplacement tant qu'une touche reste appuyée
   const startMovingLoop = () => {
     stopMovingLoop()
     moveIntervalId = setInterval(() => {
@@ -65,11 +60,11 @@ export function playerControls({
   const handleKeyDown = (e) => {
     if (!isEnabled()) return
 
-    // Ignore les raccourcis pendant la saisie dans un champ texte
+    // Ignore les touches si l'utilisateur écrit dans un champ texte
     const tag = e.target?.tagName?.toLowerCase()
     if (tag === 'input' || tag === 'textarea') return
 
-    // Espace pose une bombe une seule fois par appui (pas de répétition auto)
+    // La barre Espace pose une bombe une seule fois par pression
     if (e.code === 'Space') {
       e.preventDefault()
       if (!e.repeat) {
@@ -86,12 +81,10 @@ export function playerControls({
     pressedKeys.add(dir)
     activeDirection = dir
 
-    // Premier pas immédiat au nouvel appui
     if (!e.repeat) {
       tryMove(activeDirection)
     }
 
-    // Lance la boucle de maintien dès qu'une première direction est enfoncée
     if (wasEmpty) {
       startMovingLoop()
     }
@@ -103,7 +96,7 @@ export function playerControls({
 
     pressedKeys.delete(dir)
 
-    // Si on relâche la direction active, on revient sur une autre touche encore maintenue
+    // Reprend une autre touche encore enfoncée si disponible
     if (activeDirection === dir) {
       const remaining = Array.from(pressedKeys)
       activeDirection = remaining.length ? remaining[remaining.length - 1] : null

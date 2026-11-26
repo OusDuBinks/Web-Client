@@ -1,8 +1,10 @@
 const Player = require('../models/Player');
 const GameHistory = require('../models/GameHistory');
 
+// Fréquence de rafraîchissement du serveur (30 états par seconde)
 const TICK_RATE = 30;
 
+// Enregistre l'historique du match et met à jour les statistiques cumulées des joueurs dans MongoDB
 async function persistGameResults(gameInstance, durationSeconds) {
   if (gameInstance.isSaved) return;
   gameInstance.isSaved = true;
@@ -18,6 +20,7 @@ async function persistGameResults(gameInstance, durationSeconds) {
   );
 
   try {
+    // 1. Insertion du résumé de la partie dans l'historique
     await GameHistory.create({
       date: new Date(),
       duration: durationSeconds,
@@ -26,6 +29,7 @@ async function persistGameResults(gameInstance, durationSeconds) {
       events: gameInstance.events
     });
 
+    // 2. Incrémentation atomique ($inc) des statistiques de chaque participant
     await Promise.all(
       allPlayers.map((p) =>
         Player.findOneAndUpdate(
@@ -38,17 +42,18 @@ async function persistGameResults(gameInstance, durationSeconds) {
               'stats.bombsPlaced': p.bombsPlaced || 0
             }
           },
-          { upsert: true, new: true }
+          { upsert: true, returnDocument: 'after' }
         )
       )
     );
 
-    console.log(`💾 Résultats enregistrés dans MongoDB pour la room ${gameInstance.roomId}`);
+    console.log(`Résultats enregistrés dans MongoDB pour la room ${gameInstance.roomId}`);
   } catch (error) {
-    console.error('❌ Erreur lors de la sauvegarde MongoDB :', error.message);
+    console.error('Erreur lors de la sauvegarde MongoDB :', error.message);
   }
 }
 
+// Démarre la boucle de simulation temps réel d'une salle de jeu et diffuse l'état aux clients
 function startGameLoop(io, gameInstance) {
   console.log(`⏱️ Boucle de jeu démarrée pour la room ${gameInstance.roomId}`);
   gameInstance.state.status = 'PLAYING';
@@ -63,7 +68,7 @@ function startGameLoop(io, gameInstance) {
     const now = Date.now();
     const state = gameInstance.state;
 
-    // 1. CHRONOMÈTRE
+    // 1. Décompte du chronomètre toutes les secondes (30 frames)
     if (frameCount % TICK_RATE === 0 && state.timer > 0) {
       state.timer -= 1;
       if (state.timer === 0) {
@@ -72,7 +77,7 @@ function startGameLoop(io, gameInstance) {
       }
     }
 
-    // 2. BOMBES & EXPLOSIONS
+    // 2. Déclenchement des bombes arrivées à échéance
     for (let i = state.bombs.length - 1; i >= 0; i--) {
       const bomb = state.bombs[i];
       if (now >= bomb.explodeAt) {
@@ -81,23 +86,27 @@ function startGameLoop(io, gameInstance) {
       }
     }
 
-    // 3. NETTOYAGE DES FLAMMES
+    // 3. Suppression des flammes expirées puis vérification continue des dégâts
     for (let i = state.explosions.length - 1; i >= 0; i--) {
       if (now >= state.explosions[i].disappearsAt) {
         state.explosions.splice(i, 1);
       }
     }
+    gameInstance.checkExplosionDamage(now);
 
-    // 4. CONDITION DE VICTOIRE
+    // 4. Vérification de la condition de victoire (dernier survivant)
     const alivePlayers = Object.values(state.players).filter((p) => p.isAlive);
-    if ((initialPlayerCount >= 2 && alivePlayers.length <= 1) || (initialPlayerCount === 1 && alivePlayers.length === 0)) {
+    if (
+      (initialPlayerCount >= 2 && alivePlayers.length <= 1) ||
+      (initialPlayerCount === 1 && alivePlayers.length === 0)
+    ) {
       state.status = 'ENDED';
     }
 
-    // 5. DIFFUSION AU FRONTEND
+    // 5. Diffusion de la photographie complète de l'arène à tous les joueurs du salon
     io.to(gameInstance.roomId).emit('gameStateUpdate', state);
 
-    // 6. FIN DE PARTIE & PERSISTANCE MONGODB (DB-05)
+    // 6. Arrêt de la boucle et sauvegarde en base de données si la partie est terminée
     if (state.status === 'ENDED') {
       clearInterval(intervalId);
       io.to(gameInstance.roomId).emit('gameOver', { message: 'Partie terminée !' });

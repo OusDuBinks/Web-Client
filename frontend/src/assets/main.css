@@ -1,8 +1,4 @@
-/* =========================================================
-   Charte graphique globale (UI-01)
-   Thème sombre "arcade" : orange mèche + jaune flamme
-   ========================================================= */
-
+/* Variables de couleurs et polices du thème */
 :root {
   color-scheme: dark;
 
@@ -78,8 +74,7 @@ svg {
   max-width: 100%;
 }
 
-/* ---------- Mise en page ---------- */
-
+/* Conteneur principal et cartes */
 .container {
   width: min(1100px, 100% - 2rem);
   margin-inline: auto;
@@ -101,14 +96,13 @@ svg {
   color: var(--muted);
 }
 
-/* ---------- Boutons ---------- */
-
+/* Styles des boutons */
 .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  min-height: 44px; /* cible tactile confortable */
+  min-height: 44px;
   padding: 0.6rem 1.15rem;
   border-radius: var(--radius-sm);
   border: 1px solid transparent;
@@ -170,8 +164,7 @@ svg {
   width: 100%;
 }
 
-/* ---------- Formulaires ---------- */
-
+/* Champs de formulaire et messages d'erreur */
 .field {
   display: flex;
   flex-direction: column;
@@ -208,8 +201,7 @@ svg {
   font-size: 0.9rem;
 }
 
-/* ---------- Accessibilité ---------- */
-
+/* Accessibilité clavier et lecteurs d'écran */
 :focus-visible {
   outline: 3px solid var(--accent-2);
   outline-offset: 2px;
@@ -243,8 +235,7 @@ svg {
   top: 1rem;
 }
 
-/* ---------- Divers ---------- */
-
+/* Badges, alertes et pastilles de couleur */
 .badge {
   display: inline-flex;
   align-items: center;
@@ -278,6 +269,7 @@ svg {
   border: 2px solid rgb(0 0 0 / 0.4);
 }
 
+/* Désactive les animations si l'utilisateur le demande */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

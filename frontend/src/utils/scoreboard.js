@@ -1,20 +1,13 @@
-// Logique du tableau des scores (UI-03) : normalisation des données de l'API,
-// classement, tri par colonne et recherche par pseudo.
-
 const num = (value) => (Number.isFinite(Number(value)) ? Number(value) : 0)
 
-/** Accepte un tableau brut ou une réponse enveloppée ({ data: [...] }, { players: [...] }…) */
+// Extrait un tableau depuis la réponse de l'API
 export function extractList(payload) {
   if (Array.isArray(payload)) return payload
   if (!payload || typeof payload !== 'object') return []
   return payload.data ?? payload.players ?? payload.scores ?? payload.games ?? payload.history ?? []
 }
 
-/**
- * Transforme un document "Player" de MongoDB en ligne de tableau.
- * Les statistiques peuvent être à la racine ou dans un sous-objet `stats`
- * (le schéma DB-02 n'étant pas figé, on accepte les deux).
- */
+// Normalise les statistiques d'un joueur provenant de MongoDB
 export function normalizePlayer(raw = {}) {
   const s = raw.stats ?? raw
   const wins = num(s.wins ?? s.victories)
@@ -30,21 +23,21 @@ export function normalizePlayer(raw = {}) {
   }
 }
 
-/** Transforme un document "GameHistory" de MongoDB en ligne d'historique */
+// Normalise une partie enregistrée dans l'historique
 export function normalizeGame(raw = {}) {
   const participants = raw.players ?? raw.participants ?? []
   const winner = raw.winner
   const date = new Date(raw.date ?? raw.endedAt ?? raw.createdAt ?? NaN)
   return {
     id: String(raw._id ?? raw.id ?? Math.random()),
-    date: Number.isNaN(date.getTime()) ? null : date, // date absente ou invalide -> null
+    date: Number.isNaN(date.getTime()) ? null : date,
     duration: num(raw.duration),
     players: participants.map((p) => (typeof p === 'string' ? p : (p?.pseudo ?? '?'))),
     winner: typeof winner === 'string' ? winner : (winner?.pseudo ?? null),
   }
 }
 
-/** Ordre officiel : victoires, puis % de victoires, puis éliminations, puis pseudo */
+// Compare deux joueurs selon les règles officielles du classement
 function compareRanking(a, b) {
   return (
     b.wins - a.wins ||
@@ -54,7 +47,7 @@ function compareRanking(a, b) {
   )
 }
 
-/** Ajoute le rang à chaque joueur. Deux joueurs aux stats identiques partagent le même rang. */
+// Calcule le rang de chaque joueur en gérant les égalités
 export function rankPlayers(players) {
   const sorted = [...players].sort(compareRanking)
   let rank = 0
@@ -67,7 +60,7 @@ export function rankPlayers(players) {
   })
 }
 
-/** Tri d'affichage quand l'utilisateur clique sur un en-tête de colonne */
+// Trie les joueurs selon la colonne sélectionnée par l'utilisateur
 export function sortPlayers(players, key = 'rank', direction = 'asc') {
   const factor = direction === 'desc' ? -1 : 1
   return [...players].sort((a, b) => {
@@ -78,21 +71,23 @@ export function sortPlayers(players, key = 'rank', direction = 'asc') {
   })
 }
 
-/** Supprime accents et casse : "Éloïse" et "eloise" se retrouvent */
+// Supprime les accents et les majuscules pour faciliter la recherche
 export function normalizeText(text) {
   return String(text ?? '')
     .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
+    .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
     .trim()
 }
 
+// Filtre la liste des joueurs selon le pseudo recherché
 export function filterByPseudo(players, query) {
   const q = normalizeText(query)
   if (!q) return players
   return players.filter((p) => normalizeText(p.pseudo).includes(q))
 }
 
+// Filtre l'historique des parties selon le pseudo recherché
 export function filterGamesByPseudo(games, query) {
   const q = normalizeText(query)
   if (!q) return games

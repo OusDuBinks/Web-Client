@@ -1,8 +1,6 @@
 import { BACKEND_URL } from './socket'
 
-// Appels à l'API REST Express/MongoDB (Rôle 2, ticket DB-04).
-// Contrat attendu : voir frontend/docs/ROLE4_UI.md
-
+// Effectue une requête GET et vérifie que la réponse est valide
 async function getJson(path, signal) {
   const response = await fetch(`${BACKEND_URL}${path}`, {
     signal,
@@ -14,12 +12,12 @@ async function getJson(path, signal) {
   return response.json()
 }
 
-/** Classement des joueurs : GET /api/scores/top */
+// Récupère le classement général des joueurs
 export function fetchTopScores({ limit = 100, signal } = {}) {
   return getJson(`/api/scores/top?limit=${limit}`, signal)
 }
 
-/** Dernières parties jouées : GET /api/scores/history */
+// Récupère la liste des dernières parties jouées
 export function fetchHistory({ limit = 30, signal } = {}) {
   return getJson(`/api/scores/history?limit=${limit}`, signal)
 }

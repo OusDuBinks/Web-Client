@@ -1,5 +1,6 @@
 const mongoose = require('mongoose');
 
+// Schéma d'enregistrement d'une partie terminée
 const gameHistorySchema = new mongoose.Schema({
   date: {
     type: Date,
@@ -17,7 +18,7 @@ const gameHistorySchema = new mongoose.Schema({
   ],
   winner: {
     type: String,
-    default: null
+    default: null // Null en cas d'égalité
   },
   events: [
     {

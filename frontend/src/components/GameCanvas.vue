@@ -26,6 +26,7 @@ const canvasRef = ref(null)
 let ctx = null
 let animationFrameId = null
 
+// Stocke les positions intermédiaires des joueurs pour lisser les déplacements
 const visualPlayers = new Map()
 
 const fallbackState = {
@@ -35,9 +36,7 @@ const fallbackState = {
   explosions: []
 }
 
-// =========================================================
-// 1. DÉCOR DOTA 2 : HERBE RADIANT, PILIERS RUNIQUES & CAISSES
-// =========================================================
+// Dessine le sol, les murs fixes, les caisses et les bonus
 const drawMap = (map, now) => {
   for (let y = 0; y < gridSize; y++) {
     for (let x = 0; x < gridSize; x++) {
@@ -45,22 +44,20 @@ const drawMap = (map, now) => {
       const px = x * tileSize
       const py = y * tileSize
 
-      // Sol : herbe et dalles de la jungle Radiant
+      // Sol en damier vert
       const isAlt = (x + y) % 2 === 0
       ctx.fillStyle = isAlt ? '#243b26' : '#1f3321'
       ctx.fillRect(px, py, tileSize, tileSize)
 
-      // Petits brins d'herbe / texture de sol discrets
       ctx.fillStyle = isAlt ? '#2d4930' : '#263e29'
       ctx.fillRect(px + 8, py + 10, 4, 2)
       ctx.fillRect(px + 32, py + 34, 4, 2)
 
       if (tile === 1) {
-        // Pilier ancien indestructible (Pierre + Rune centrale)
+        // Pilier indestructible en pierre
         ctx.fillStyle = '#334155'
         ctx.fillRect(px + 1, py + 1, tileSize - 2, tileSize - 2)
 
-        // Bordures biseautées 3D
         ctx.fillStyle = '#64748b'
         ctx.fillRect(px + 1, py + 1, tileSize - 2, 4)
         ctx.fillRect(px + 1, py + 1, 4, tileSize - 2)
@@ -69,7 +66,6 @@ const drawMap = (map, now) => {
         ctx.fillRect(px + 1, py + tileSize - 5, tileSize - 2, 4)
         ctx.fillRect(px + tileSize - 5, py + 1, 4, tileSize - 2)
 
-        // Gravure intérieure et cristal runique
         ctx.strokeStyle = '#475569'
         ctx.lineWidth = 1.5
         ctx.strokeRect(px + 9, py + 9, tileSize - 18, tileSize - 18)
@@ -85,11 +81,10 @@ const drawMap = (map, now) => {
         ctx.closePath()
         ctx.fill()
       } else if (tile === 2) {
-        // Caisse de poudre explosive Techies (destructible)
+        // Caisse destructible en bois
         ctx.fillStyle = '#5c2d16'
         ctx.fillRect(px + 3, py + 3, tileSize - 6, tileSize - 6)
 
-        // Planches de bois
         ctx.fillStyle = '#854220'
         ctx.fillRect(px + 5, py + 5, tileSize - 10, tileSize - 10)
 
@@ -97,7 +92,6 @@ const drawMap = (map, now) => {
         ctx.fillRect(px + 5, py + 16, tileSize - 10, 2)
         ctx.fillRect(px + 5, py + 30, tileSize - 10, 2)
 
-        // Traverse diagonale en bois
         ctx.strokeStyle = '#6b3418'
         ctx.lineWidth = 4
         ctx.beginPath()
@@ -105,12 +99,10 @@ const drawMap = (map, now) => {
         ctx.lineTo(px + tileSize - 7, py + tileSize - 7)
         ctx.stroke()
 
-        // Cerclage métallique + clous
         ctx.strokeStyle = '#1e293b'
         ctx.lineWidth = 2
         ctx.strokeRect(px + 4, py + 4, tileSize - 8, tileSize - 8)
 
-        // Losange rouge "Explosif" au centre
         const cx = px + tileSize / 2
         const cy = py + tileSize / 2
         ctx.fillStyle = '#dc2626'
@@ -122,34 +114,29 @@ const drawMap = (map, now) => {
         ctx.closePath()
         ctx.fill()
       } else if (tile >= 10) {
-        // Runes Dota 2 flottantes
         drawDotaRune(px + tileSize / 2, py + tileSize / 2, tile, now)
       }
     }
   }
 }
 
-// =========================================================
-// 2. RUNES DOTA 2 (10: RAPIDITÉ, 11: MINES+, 12: DOUBLE DÉGÂTS)
-// =========================================================
+// Dessine un cristal bonus flottant (10 = vitesse, 11 = bombes, 12 = portée)
 const drawDotaRune = (cx, cy, tile, now) => {
   const floatY = Math.sin(now / 220) * 2.5
   const pulse = 1 + Math.sin(now / 180) * 0.1
 
   const runeConfig = {
-    10: { color: '#ff2a6d', core: '#ffd1dc', glow: 'rgba(255, 42, 109, 0.35)', label: '⚡' }, // Rune de Rapidité
-    11: { color: '#f59e0b', core: '#fef3c7', glow: 'rgba(245, 158, 11, 0.35)', label: '💣' }, // Charge de Mine
-    12: { color: '#00d2ff', core: '#e0f7ff', glow: 'rgba(0, 210, 255, 0.35)', label: '🔥' }  // Rune Double Dégâts
+    10: { color: '#ff2a6d', core: '#ffd1dc', glow: 'rgba(255, 42, 109, 0.35)', label: '⚡' },
+    11: { color: '#f59e0b', core: '#fef3c7', glow: 'rgba(245, 158, 11, 0.35)', label: '💣' },
+    12: { color: '#00d2ff', core: '#e0f7ff', glow: 'rgba(0, 210, 255, 0.35)', label: '🔥' }
   }
   const cfg = runeConfig[tile] || { color: '#ffffff', core: '#ffffff', glow: 'rgba(255,255,255,0.2)', label: '?' }
 
-  // Halo magique au sol
   ctx.fillStyle = cfg.glow
   ctx.beginPath()
   ctx.arc(cx, cy + 4, tileSize * 0.36 * pulse, 0, Math.PI * 2)
   ctx.fill()
 
-  // Cristal de rune en losange
   const y = cy + floatY
   ctx.fillStyle = cfg.color
   ctx.strokeStyle = '#0f172a'
@@ -163,7 +150,6 @@ const drawDotaRune = (cx, cy, tile, now) => {
   ctx.fill()
   ctx.stroke()
 
-  // Reflet interne du cristal
   ctx.fillStyle = cfg.core
   ctx.beginPath()
   ctx.moveTo(cx, y - 9)
@@ -174,9 +160,7 @@ const drawDotaRune = (cx, cy, tile, now) => {
   ctx.fill()
 }
 
-// =========================================================
-// 3. PERSONNAGES TECHIES (GOBELINS ARTIFICIERS DOTA 2)
-// =========================================================
+// Dessine un personnage avec sa capuche colorée, ses lunettes et son pseudo
 const drawTechiesCharacter = (cx, cy, hoodColor, pseudo, now) => {
   const r = tileSize * 0.33
 
@@ -186,18 +170,17 @@ const drawTechiesCharacter = (cx, cy, hoodColor, pseudo, now) => {
   ctx.ellipse(cx, cy + r * 0.96, r * 0.9, r * 0.32, 0, 0, Math.PI * 2)
   ctx.fill()
 
-  // Bottes d'artificier
+  // Bottes
   ctx.fillStyle = '#3f2e21'
   ctx.beginPath()
   ctx.arc(cx - r * 0.44, cy + r * 0.82, r * 0.26, 0, Math.PI * 2)
   ctx.arc(cx + r * 0.44, cy + r * 0.82, r * 0.26, 0, Math.PI * 2)
   ctx.fill()
 
-  // Oreilles pointues de gobelin Keen-folk (vert olive Dota 2)
+  // Oreilles pointues
   ctx.fillStyle = '#84a948'
   ctx.strokeStyle = '#0f172a'
   ctx.lineWidth = 1.6
-  // Oreille gauche
   ctx.beginPath()
   ctx.moveTo(cx - r * 0.8, cy - 2)
   ctx.lineTo(cx - r * 1.45, cy - 7)
@@ -205,7 +188,7 @@ const drawTechiesCharacter = (cx, cy, hoodColor, pseudo, now) => {
   ctx.closePath()
   ctx.fill()
   ctx.stroke()
-  // Oreille droite
+
   ctx.beginPath()
   ctx.moveTo(cx + r * 0.8, cy - 2)
   ctx.lineTo(cx + r * 1.45, cy - 7)
@@ -214,7 +197,7 @@ const drawTechiesCharacter = (cx, cy, hoodColor, pseudo, now) => {
   ctx.fill()
   ctx.stroke()
 
-  // Capuche / Casque coloré selon le joueur
+  // Casque principal
   ctx.fillStyle = hoodColor
   ctx.strokeStyle = '#0f172a'
   ctx.lineWidth = 2
@@ -223,20 +206,19 @@ const drawTechiesCharacter = (cx, cy, hoodColor, pseudo, now) => {
   ctx.fill()
   ctx.stroke()
 
-  // Visage gobelin (peau vert-jaune Techies)
+  // Visage et sourire
   ctx.fillStyle = '#9ec158'
   ctx.beginPath()
   ctx.arc(cx, cy + 2, r * 0.72, 0, Math.PI)
   ctx.fill()
 
-  // Sourire malicieux
   ctx.strokeStyle = '#1e293b'
   ctx.lineWidth = 1.6
   ctx.beginPath()
   ctx.arc(cx, cy + 3, r * 0.42, 0.15 * Math.PI, 0.85 * Math.PI)
   ctx.stroke()
 
-  // Grosses lunettes d'artificier Techies (verres orange lumineux)
+  // Lunettes d'artificier
   const goggleY = cy - 3
   const goggleR = r * 0.34
   ctx.fillStyle = '#1e293b'
@@ -251,14 +233,13 @@ const drawTechiesCharacter = (cx, cy, hoodColor, pseudo, now) => {
   ctx.arc(cx + r * 0.34, goggleY, goggleR - 1, 0, Math.PI * 2)
   ctx.fill()
 
-  // Reflet sur les lunettes
   ctx.fillStyle = '#fef08a'
   ctx.beginPath()
   ctx.arc(cx - r * 0.42, goggleY - 2, 2, 0, Math.PI * 2)
   ctx.arc(cx + r * 0.26, goggleY - 2, 2, 0, Math.PI * 2)
   ctx.fill()
 
-  // Mèche allumée sur le casque
+  // Mèche allumée sur le dessus
   ctx.strokeStyle = '#d97706'
   ctx.lineWidth = 2
   ctx.beginPath()
@@ -271,7 +252,7 @@ const drawTechiesCharacter = (cx, cy, hoodColor, pseudo, now) => {
   ctx.arc(cx + 4, cy - r - 6, 3, 0, Math.PI * 2)
   ctx.fill()
 
-  // Pseudo au-dessus du personnage
+  // Pseudo affiché au-dessus du joueur
   if (pseudo) {
     ctx.font = 'bold 11px sans-serif'
     ctx.textAlign = 'center'
@@ -281,9 +262,7 @@ const drawTechiesCharacter = (cx, cy, hoodColor, pseudo, now) => {
   }
 }
 
-// =========================================================
-// 4. MINES DE PROXIMITÉ TECHIES & EXPLOSIONS
-// =========================================================
+// Dessine une mine qui clignote plus vite à l'approche de l'explosion
 const drawTechiesMine = (bomb, now) => {
   const cx = bomb.x * tileSize + tileSize / 2
   const cy = bomb.y * tileSize + tileSize / 2 + 2
@@ -292,7 +271,7 @@ const drawTechiesMine = (bomb, now) => {
   const pulse = 1 + Math.sin(now / urgency) * 0.08
   const radius = tileSize * 0.3 * pulse
 
-  // Pointes métalliques autour de la mine
+  // Pointes autour de la mine
   ctx.strokeStyle = '#94a3b8'
   ctx.lineWidth = 3
   for (let angle = 0; angle < Math.PI * 2; angle += Math.PI / 3) {
@@ -302,7 +281,7 @@ const drawTechiesMine = (bomb, now) => {
     ctx.stroke()
   }
 
-  // Dôme blindé de la mine
+  // Corps de la mine
   ctx.fillStyle = '#1e293b'
   ctx.strokeStyle = '#090d16'
   ctx.lineWidth = 2
@@ -311,14 +290,13 @@ const drawTechiesMine = (bomb, now) => {
   ctx.fill()
   ctx.stroke()
 
-  // Anneau de danger jaune/noir
   ctx.strokeStyle = '#eab308'
   ctx.lineWidth = 2.5
   ctx.beginPath()
   ctx.arc(cx, cy, radius * 0.65, 0, Math.PI * 2)
   ctx.stroke()
 
-  // Capteur lumineux rouge qui clignote plus vite avant d'exploser
+  // Voyant rouge clignotant
   const blinkOn = Math.floor(now / urgency) % 2 === 0
   ctx.fillStyle = blinkOn ? '#ff2a2a' : '#7f1d1d'
   ctx.beginPath()
@@ -326,6 +304,7 @@ const drawTechiesMine = (bomb, now) => {
   ctx.fill()
 }
 
+// Vérifie que le joueur est arrivé sur sa case avant d'accepter un nouveau pas
 const canPlayerMove = (playerId) => {
   if (!playerId) return true
   const current = visualPlayers.get(playerId)
@@ -340,6 +319,7 @@ defineExpose({
   canPlayerMove
 })
 
+// Interpole les positions entre deux états serveur pour un mouvement fluide
 const updateAndDrawPlayers = (playersObj, now) => {
   const playersList = Object.values(playersObj || {})
   const activeIds = new Set(playersList.map((p, idx) => p.id ?? `player_${idx}`))
@@ -381,8 +361,8 @@ const updateAndDrawPlayers = (playersObj, now) => {
   })
 }
 
+// Dessine les explosions, les bombes et les joueurs vivants
 const drawEntities = (state, now) => {
-  // Déflagration "Blast Off!" (fumée sombre + feu orange + cœur blanc)
   ;(state.explosions || []).forEach((exp) => {
     const px = exp.x * tileSize
     const py = exp.y * tileSize
@@ -397,7 +377,6 @@ const drawEntities = (state, now) => {
     ctx.fillRect(px + 12, py + 12, tileSize - 24, tileSize - 24)
   })
 
-  // Mines de proximité Techies
   ;(state.bombs || []).forEach((bomb) => {
     drawTechiesMine(bomb, now)
   })
@@ -405,6 +384,7 @@ const drawEntities = (state, now) => {
   updateAndDrawPlayers(state.players, now)
 }
 
+// Boucle de rafraîchissement à 60 images par seconde
 const render = () => {
   const now = performance.now()
   const activeState = props.gameState || fallbackState

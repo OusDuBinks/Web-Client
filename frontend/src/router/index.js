@@ -3,7 +3,7 @@ import HomeView from '@/views/HomeView.vue'
 import { session } from '@/stores/session'
 import { normalizeRoomCode } from '@/utils/format'
 
-// Code de salon dans l'URL : toujours en majuscules, 4 caractères minimum
+// Formate le code du salon dans l'URL en majuscules
 function normalizeRoomParam(to) {
   const code = normalizeRoomCode(to.params.roomId)
   if (code.length < 4) return { name: 'home' }
@@ -12,6 +12,7 @@ function normalizeRoomParam(to) {
   }
 }
 
+// Liste des routes de l'application
 export const routes = [
   {
     path: '/',
@@ -32,7 +33,7 @@ export const routes = [
     name: 'game',
     component: () => import('@/views/GameView.vue'),
     props: true,
-    // On n'entre dans le jeu qu'après avoir cliqué "Prêt" dans ce salon
+    // Redirige vers le salon si le joueur n'a pas encore cliqué sur Prêt
     beforeEnter: (to) => {
       if (session.roomId !== to.params.roomId || !session.joined) {
         return { name: 'lobby', params: { roomId: to.params.roomId } }
@@ -60,6 +61,7 @@ const router = createRouter({
   scrollBehavior: () => ({ top: 0 }),
 })
 
+// Met à jour le titre de l'onglet du navigateur à chaque changement de page
 router.afterEach((to) => {
   document.title = to.meta.title ? `${to.meta.title} · Bomberman` : 'Bomberman'
 })

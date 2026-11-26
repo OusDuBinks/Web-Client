@@ -1,13 +1,12 @@
-// Fonctions de formatage et de validation, sans dépendance à Vue (testées dans __tests__)
-
 const PSEUDO_PATTERN = /^[\p{L}\p{N}_-]{2,16}$/u
-const ROOM_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789' // sans 0/O ni 1/I pour éviter les confusions
+const ROOM_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 
+// Vérifie que le pseudo contient entre 2 et 16 caractères autorisés
 export function isValidPseudo(pseudo) {
   return PSEUDO_PATTERN.test(String(pseudo ?? '').trim())
 }
 
-/** Code de salon lisible à partager, ex. "K7QXM" */
+// Génère un code de salon aléatoire à partager
 export function generateRoomCode(length = 5, random = Math.random) {
   let code = ''
   for (let i = 0; i < length; i++) {
@@ -16,7 +15,7 @@ export function generateRoomCode(length = 5, random = Math.random) {
   return code
 }
 
-/** Met un code saisi par l'utilisateur au bon format : majuscules, sans espaces ni symboles */
+// Nettoie et met en majuscules un code saisi par l'utilisateur
 export function normalizeRoomCode(value) {
   return String(value ?? '')
     .toUpperCase()
@@ -24,7 +23,7 @@ export function normalizeRoomCode(value) {
     .slice(0, 12)
 }
 
-/** 125 -> "2:05" (chronomètre du HUD) */
+// Convertit un nombre de secondes au format MM:SS
 export function formatTimer(seconds) {
   const total = Math.max(0, Math.floor(Number(seconds) || 0))
   const min = Math.floor(total / 60)
@@ -32,14 +31,14 @@ export function formatTimer(seconds) {
   return `${min}:${sec}`
 }
 
-/** 125 -> "2 min 05 s" (durée d'une partie dans l'historique) */
+// Formate la durée d'une partie pour le tableau d'historique
 export function formatDuration(seconds) {
   const total = Math.max(0, Math.round(Number(seconds) || 0))
   if (total < 60) return `${total} s`
   return `${Math.floor(total / 60)} min ${String(total % 60).padStart(2, '0')} s`
 }
 
-/** 0.4567 -> "45,7 %" */
+// Formate un ratio en pourcentage lisible
 export function formatPercent(ratio) {
   const value = Number(ratio) || 0
   return `${(value * 100).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} %`
@@ -47,6 +46,7 @@ export function formatPercent(ratio) {
 
 const dateFormatter = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'short', timeStyle: 'short' })
 
+// Formate une date en français
 export function formatDate(date) {
   if (date == null) return '—'
   const d = date instanceof Date ? date : new Date(date)

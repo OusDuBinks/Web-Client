@@ -4,6 +4,7 @@ import AppNav from '@/components/AppNav.vue'
 </script>
 
 <template>
+  <!-- Lien d'accès rapide au contenu pour la navigation au clavier -->
   <a href="#main" class="skip-link">Aller au contenu</a>
   <AppNav />
   <main id="main" class="app-main" tabindex="-1">

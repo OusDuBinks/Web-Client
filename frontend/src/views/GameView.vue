@@ -1,13 +1,20 @@
 <script setup>
-import { computed, onUnmounted, ref } from 'vue'
+import { computed, onUnmounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import GameHud from '@/components/game/GameHud.vue'
 import GameOverModal from '@/components/game/GameOverModal.vue'
-import GameCanvas from '@/components/gameCanvas.vue'
+import GameCanvas from '@/components/GameCanvas.vue'
 import { playerControls } from '@/composables/playerControls.js'
 import { leaveRoom, sendBomb, sendMove, session } from '@/stores/session'
 import { computeResult } from '@/utils/hud'
 import { generateRoomCode } from '@/utils/format'
+import {
+  playCountdownTickSound,
+  playExplosionSound,
+  playPickupSound,
+  playPlaceBombSound,
+  playVictorySound,
+} from '@/utils/sound'
 
 const props = defineProps({
   roomId: { type: String, required: true },
@@ -16,19 +23,64 @@ const props = defineProps({
 const router = useRouter()
 const canvasRef = ref(null)
 
+// Données réactives sur l'état de la partie et du joueur local
 const state = computed(() => session.gameState)
 const me = computed(() => state.value?.players?.[session.myId] ?? null)
 const result = computed(() => computeResult(state.value, session.myId, Boolean(session.gameOverMessage)))
 const spectating = computed(() => me.value && !me.value.isAlive && !result.value)
 const disconnected = computed(() => !session.connected && !result.value)
 
+// Déclenche le son de pose de bombe lors de l'appui sur Espace
+function handleBomb() {
+  sendBomb()
+  playPlaceBombSound()
+}
+
+// Active les déplacements et la pose de bombes tant que le joueur est vivant
 const { resetControls } = playerControls({
   onMove: sendMove,
-  onBomb: sendBomb,
+  onBomb: handleBomb,
   isEnabled: () => Boolean(me.value?.isAlive && !result.value),
   canMove: () => canvasRef.value?.canPlayerMove(session.myId) ?? true,
   repeatMs: 140,
 })
+
+// Son d'explosion lorsqu'une nouvelle déflagration apparaît sur le plateau
+watch(
+  () => state.value?.explosions?.length ?? 0,
+  (count, prevCount) => {
+    if (count > prevCount) playExplosionSound()
+  },
+)
+
+// Son de ramassage lorsqu'une statistique du joueur local augmente (vitesse, bombes ou portée)
+watch(
+  () => [me.value?.maxBombs, me.value?.bombPower, me.value?.speed],
+  ([bombs, power, speed], [prevBombs, prevPower, prevSpeed] = []) => {
+    if (prevBombs == null) return
+    if (bombs > prevBombs || power > prevPower || speed > prevSpeed) {
+      playPickupSound()
+    }
+  },
+)
+
+// Son d'alerte chaque seconde lorsque le chronomètre passe à 10 secondes ou moins
+watch(
+  () => state.value?.timer,
+  (timer, prevTimer) => {
+    if (timer != null && timer !== prevTimer && timer > 0 && timer <= 10 && !result.value) {
+      playCountdownTickSound(timer)
+    }
+  },
+)
+
+// Son de victoire lorsque le joueur remporte la partie
+watch(
+  () => result.value?.iWon,
+  (won, prevWon) => {
+    if (won && !prevWon) playVictorySound()
+  },
+)
 
 onUnmounted(() => resetControls())
 
@@ -38,6 +90,7 @@ function goTo(name, params) {
 }
 
 const quit = () => goTo('home')
+const replaySameRoom = () => goTo('lobby', { roomId: props.roomId })
 const newRoom = () => goTo('lobby', { roomId: generateRoomCode() })
 const openScoreboard = () => goTo('scoreboard')
 </script>
@@ -48,6 +101,7 @@ const openScoreboard = () => goTo('scoreboard')
 
     <GameHud :state="state" :my-id="session.myId" :room-id="roomId" @quit="quit" />
 
+    <!-- Zone centrale contenant le canvas et les alertes d'état -->
     <section class="board-area" aria-label="Zone de jeu">
       <div class="board-slot">
         <GameCanvas v-if="state" ref="canvasRef" :game-state="state" />
@@ -65,10 +119,12 @@ const openScoreboard = () => goTo('scoreboard')
       </p>
     </section>
 
+    <!-- Fenêtre affichée uniquement à la fin de la manche -->
     <GameOverModal
       v-if="result"
       :result="result"
       :my-id="session.myId"
+      @replay="replaySameRoom"
       @new-room="newRoom"
       @scoreboard="openScoreboard"
       @home="quit"
@@ -98,7 +154,6 @@ const openScoreboard = () => goTo('scoreboard')
   color: var(--muted);
 }
 
-/* Bandeaux superposés au canvas */
 .banner {
   position: absolute;
   top: 1rem;
@@ -135,7 +190,6 @@ kbd {
   font-family: var(--font-mono);
 }
 
-/* Sur téléphone, les contrôles clavier n'ont pas de sens */
 @media (hover: none) and (pointer: coarse) {
   .controls {
     display: none;

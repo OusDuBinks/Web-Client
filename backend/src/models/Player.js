@@ -1,5 +1,6 @@
 const mongoose = require('mongoose');
 
+// Schéma des statistiques cumulées d'un joueur
 const playerSchema = new mongoose.Schema(
   {
     pseudo: {

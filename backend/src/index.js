@@ -11,20 +11,20 @@ const scoreRoutes = require('./routes/scoreRoutes');
 const app = express();
 const server = http.createServer(app);
 
-// Connexion à MongoDB Atlas (DB-01)
+// Connexion à la base MongoDB
 connectDB();
 
-// Middlewares
+// Configuration des middlewares Express
 app.use(cors());
 app.use(express.json());
 
-// Routes API REST (DB-04)
+// Routes de l'API REST
 app.get('/', (req, res) => {
   res.json({ status: 'OK', message: 'API Bomberman opérationnelle' });
 });
 app.use('/api/scores', scoreRoutes);
 
-// Configuration Socket.IO
+// Initialisation de Socket.IO
 const io = new Server(server, {
   cors: {
     origin: '*',
@@ -34,7 +34,8 @@ const io = new Server(server, {
 
 setupSockets(io);
 
+// Démarrage du serveur HTTP
 const PORT = process.env.PORT || 3000;
 server.listen(PORT, () => {
-  console.log(`🚀 Serveur Bomberman démarré sur http://localhost:${PORT}`);
+  console.log(`Serveur Bomberman démarré sur http://localhost:${PORT}`);
 });

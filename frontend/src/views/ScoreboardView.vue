@@ -1,6 +1,4 @@
 <script setup>
-// Page Scoreboard obligatoire (UI-03) : page Web classique (tableau HTML + CSS + JS),
-// alimentée par l'API REST qui lit MongoDB (Rôle 2).
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { fetchHistory, fetchTopScores } from '@/services/api'
 import { DEMO_GAMES, DEMO_PLAYERS } from '@/services/demoData'
@@ -53,6 +51,7 @@ function errorMessage(err) {
   return err instanceof TypeError ? 'serveur injoignable' : err?.message || 'erreur inconnue'
 }
 
+// Charge le classement et l'historique depuis l'API REST
 async function load() {
   controller?.abort()
   controller = new AbortController()
@@ -85,6 +84,7 @@ async function load() {
   loading.value = false
 }
 
+// Remplit le tableau avec des données fictives si le serveur est hors ligne
 function showDemo() {
   players.value = rankPlayers(DEMO_PLAYERS.map(normalizePlayer))
   games.value = DEMO_GAMES.map(normalizeGame)
@@ -93,12 +93,12 @@ function showDemo() {
   demoMode.value = true
 }
 
+// Inverse ou change la colonne de tri du tableau
 function toggleSort(key) {
   if (sortKey.value === key) {
     sortDir.value = sortDir.value === 'asc' ? 'desc' : 'asc'
   } else {
     sortKey.value = key
-    // Rang et pseudo : ordre croissant par défaut ; statistiques : les plus grandes d'abord
     sortDir.value = key === 'rank' || key === 'pseudo' ? 'asc' : 'desc'
   }
 }
@@ -118,16 +118,15 @@ function medal(rank) {
 }
 
 function onTabKeydown(event) {
-  // Navigation clavier entre onglets (flèches gauche/droite)
   if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
     tab.value = tab.value === 'ranking' ? 'history' : 'ranking'
     document.getElementById(`tab-${tab.value}`)?.focus()
   }
 }
 
+// Charge les données à l'ouverture et actualise toutes les 30 secondes
 onMounted(() => {
   load()
-  // Rafraîchissement automatique : les nouvelles parties apparaissent sans recharger la page
   refreshTimer = setInterval(() => {
     if (!demoMode.value && !document.hidden) load()
   }, REFRESH_MS)
@@ -175,6 +174,7 @@ onBeforeUnmount(() => {
     </section>
 
     <template v-else>
+      <!-- Podium des 3 meilleurs joueurs -->
       <ol v-if="podium.length && !query" class="podium" aria-label="Podium">
         <li v-for="p in podium" :key="p.id" class="podium-step" :class="`rank-${p.rank}`">
           <span class="podium-medal" aria-hidden="true">{{ medal(p.rank) }}</span>
@@ -183,6 +183,7 @@ onBeforeUnmount(() => {
         </li>
       </ol>
 
+      <!-- Onglets Classement / Historique et barre de recherche -->
       <div class="toolbar">
         <div class="tabs" role="tablist" aria-label="Vues du tableau des scores" @keydown="onTabKeydown">
           <button
@@ -222,7 +223,7 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
-      <!-- ===== Classement ===== -->
+      <!-- Tableau du classement des joueurs -->
       <section v-show="tab === 'ranking'" id="panel-ranking" role="tabpanel" aria-labelledby="tab-ranking">
         <div class="table-wrap">
           <table class="sb-table ranking-table">
@@ -272,7 +273,7 @@ onBeforeUnmount(() => {
         </div>
       </section>
 
-      <!-- ===== Historique ===== -->
+      <!-- Tableau de l'historique des parties -->
       <section v-show="tab === 'history'" id="panel-history" role="tabpanel" aria-labelledby="tab-history">
         <p v-if="historyError" class="notice notice-danger" role="alert">
           Historique indisponible ({{ historyError }}).
@@ -355,8 +356,6 @@ onBeforeUnmount(() => {
   gap: 0.75rem;
 }
 
-/* ---------- Podium ---------- */
-
 .podium {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -380,7 +379,6 @@ onBeforeUnmount(() => {
   text-align: center;
 }
 
-/* Ordre visuel 2 - 1 - 3 comme un vrai podium */
 .rank-1 {
   order: 2;
   min-height: 160px;
@@ -405,8 +403,6 @@ onBeforeUnmount(() => {
   font-size: 1.05rem;
   overflow-wrap: anywhere;
 }
-
-/* ---------- Barre d'outils ---------- */
 
 .toolbar {
   display: flex;
@@ -454,8 +450,6 @@ onBeforeUnmount(() => {
 .search {
   flex: 0 1 320px;
 }
-
-/* ---------- Tableaux ---------- */
 
 .table-wrap {
   overflow-x: auto;
@@ -587,8 +581,7 @@ tr.top .pseudo {
   color: var(--accent-2);
 }
 
-/* ---------- Responsive (UI-05) : le tableau devient une liste de cartes ---------- */
-
+/* Adaptation mobile : transforme les lignes du tableau en cartes */
 @media (max-width: 680px) {
   .podium {
     gap: 0.5rem;
@@ -664,7 +657,6 @@ tr.top .pseudo {
     text-align: left;
   }
 
-  /* Le pseudo sert de titre de carte, sur toute la largeur */
   .ranking-table .pseudo {
     grid-column: 1 / -1;
     order: -1;

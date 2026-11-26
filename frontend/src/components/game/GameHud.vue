@@ -1,5 +1,4 @@
 <script setup>
-// HUD affiché autour du canvas (UI-04) : chronomètre, joueurs en vie, bonus de chacun
 import { computed } from 'vue'
 import { playerColor } from '@/utils/colors'
 import { formatTimer } from '@/utils/format'
@@ -13,6 +12,7 @@ const props = defineProps({
 
 defineEmits(['quit'])
 
+// Prépare la liste des joueurs avec leur couleur et leurs bonus
 const players = computed(() =>
   Object.values(props.state?.players ?? {}).map((p, index) => ({
     ...p,
@@ -22,6 +22,7 @@ const players = computed(() =>
   })),
 )
 
+// Passe le chronomètre en alerte sous les 30 secondes
 const timer = computed(() => props.state?.timer ?? 0)
 const urgent = computed(() => timer.value > 0 && timer.value <= 30)
 const aliveCount = computed(() => players.value.filter((p) => p.isAlive).length)
@@ -29,6 +30,7 @@ const aliveCount = computed(() => players.value.filter((p) => p.isAlive).length)
 
 <template>
   <header class="hud" aria-label="Informations de la partie">
+    <!-- Barre supérieure : chrono, numéro de salon et bouton quitter -->
     <div class="hud-bar">
       <div class="timer" :class="{ urgent }">
         <span aria-hidden="true">⏱</span>
@@ -45,6 +47,7 @@ const aliveCount = computed(() => players.value.filter((p) => p.isAlive).length)
       <button type="button" class="btn btn-danger btn-sm" @click="$emit('quit')">Quitter</button>
     </div>
 
+    <!-- Cartes des joueurs présents dans la partie -->
     <ul class="players" aria-label="Joueurs">
       <li
         v-for="p in players"

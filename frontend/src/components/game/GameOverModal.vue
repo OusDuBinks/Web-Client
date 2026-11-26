@@ -1,5 +1,4 @@
 <script setup>
-// Fenêtre de fin de partie : Victoire / Game Over / Égalité (UI-04)
 import { computed, onMounted, ref } from 'vue'
 import { playerColor } from '@/utils/colors'
 
@@ -8,10 +7,11 @@ const props = defineProps({
   myId: { type: String, default: null },
 })
 
-defineEmits(['new-room', 'scoreboard', 'home'])
+defineEmits(['replay', 'new-room', 'scoreboard', 'home'])
 
 const primaryButton = ref(null)
 
+// Détermine le titre et le message selon l'issue du match
 const headline = computed(() => {
   const { reason, winner, iWon } = props.result
   if (iWon) return { icon: '🏆', title: 'Victoire !', text: 'Vous êtes le dernier bomber debout.' }
@@ -21,10 +21,12 @@ const headline = computed(() => {
   return { icon: '💥', title: 'Game Over', text: `${winner.pseudo} remporte la partie.` }
 })
 
+// Ajoute le rang et la couleur à chaque joueur du classement
 const ranking = computed(() =>
   props.result.ranking.map((p, index) => ({ ...p, hex: playerColor(p, index), place: index + 1 })),
 )
 
+// Place le focus sur le bouton principal à l'ouverture
 onMounted(() => primaryButton.value?.focus())
 </script>
 
@@ -35,6 +37,7 @@ onMounted(() => primaryButton.value?.focus())
       <h2 id="gameover-title" :class="{ win: result.iWon }">{{ headline.title }}</h2>
       <p id="gameover-text" class="muted">{{ headline.text }}</p>
 
+      <!-- Liste ordonnée des joueurs de la manche -->
       <ol class="ranking" aria-label="Classement de la partie">
         <li v-for="p in ranking" :key="p.id" :class="{ me: p.id === myId }">
           <span class="place">{{ p.place }}</span>
@@ -44,9 +47,13 @@ onMounted(() => primaryButton.value?.focus())
         </li>
       </ol>
 
+      <!-- Boutons de navigation post-partie -->
       <div class="actions">
-        <button ref="primaryButton" type="button" class="btn btn-primary" @click="$emit('new-room')">
-          Nouvelle partie
+        <button ref="primaryButton" type="button" class="btn btn-primary" @click="$emit('replay')">
+          🔄 Rejouer
+        </button>
+        <button type="button" class="btn btn-secondary" @click="$emit('new-room')">
+          Nouveau salon
         </button>
         <button type="button" class="btn btn-secondary" @click="$emit('scoreboard')">Voir les scores</button>
         <button type="button" class="btn btn-secondary" @click="$emit('home')">Accueil</button>
@@ -69,7 +76,7 @@ onMounted(() => primaryButton.value?.focus())
 }
 
 .modal {
-  width: min(460px, 100%);
+  width: min(480px, 100%);
   max-height: calc(100vh - 2rem);
   overflow-y: auto;
   padding: 2rem 1.5rem 1.5rem;
