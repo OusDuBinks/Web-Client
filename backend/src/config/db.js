@@ -8,7 +8,7 @@ const connectDB = async () => {
     console.log(`🗄️ MongoDB Connecté : ${conn.connection.host}`);
   } catch (error) {
     console.error(`❌ Erreur de connexion MongoDB : ${error.message}`);
-    //process.exit(1); 
+    process.exit(1); 
   }
 };
 

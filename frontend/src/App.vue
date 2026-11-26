@@ -4,38 +4,32 @@ import { io } from 'socket.io-client'
 import GameCanvas from './components/gameCanvas.vue'
 import { playerControls } from './composables/playerControls.js'
 
-// Connexion Socket.IO vers le serveur de jeu
 const socket = io('http://localhost:3000')
 
-// État réactif de la partie (null tant que la partie n'a pas démarré)
 const gameState = ref(null)
-// Référence au composant Canvas pour vérifier l'avancement de l'animation joueur
 const canvasRef = ref(null)
-// Identifiant Socket.IO du joueur local
 const myPlayerId = ref(null)
 const pseudo = ref('TestPlayer' + Math.floor(Math.random() * 100))
+const roomId = ref('LOBBY-TEST') // 🟢 Permet de créer/rejoindre n'importe quelle partie
 const messages = ref([])
 
-// Envoie une intention de déplacement au serveur
 const move = (direction) => {
   socket.emit('playerMove', direction)
 }
 
-// Demande au serveur de poser une bombe sur la position actuelle
 const placeBomb = () => {
   socket.emit('placeBomb')
 }
 
-// Branche les contrôles clavier uniquement quand une partie est active et l'animation assez avancée
+// 🟢 On désactive les contrôles si la partie n'est pas lancée OU si le joueur est mort
 const { resetControls } = playerControls({
   onMove: move,
   onBomb: placeBomb,
-  isEnabled: () => Boolean(gameState.value),
+  isEnabled: () => Boolean(gameState.value?.players?.[myPlayerId.value]?.isAlive),
   canMove: () => canvasRef.value?.canPlayerMove(myPlayerId.value) ?? true,
   repeatMs: 140
 })
 
-// Écoute des événements temps réel envoyés par le backend
 onMounted(() => {
   socket.on('connect', () => {
     myPlayerId.value = socket.id
@@ -54,15 +48,14 @@ onMounted(() => {
   })
 })
 
-// Nettoyage des contrôles et déconnexion Socket.IO au démontage du composant
 onUnmounted(() => {
   resetControls()
   socket.disconnect()
 })
 
-// Rejoint le salon de test avec le pseudo courant
 const joinGame = () => {
-  socket.emit('joinRoom', { roomId: 'LOBBY-TEST', pseudo: pseudo.value })
+  if (!roomId.value.trim() || !pseudo.value.trim()) return
+  socket.emit('joinRoom', { roomId: roomId.value.trim(), pseudo: pseudo.value.trim() })
 }
 </script>
 
@@ -70,25 +63,26 @@ const joinGame = () => {
   <div style="font-family: sans-serif; padding: 20px;">
     <h1>💣 Console de Test Bomberman</h1>
 
-    <!-- Écran d'entrée tant qu'aucun état de partie n'est reçu -->
-    <div v-if="!gameState">
-      <input v-model="pseudo" placeholder="Votre pseudo" style="padding: 5px;" />
-      <button @click="joinGame" style="padding: 5px 10px; margin-left: 10px;">Rejoindre la partie</button>
+    <!-- Écran d'entrée avec choix du pseudo ET du code de salon -->
+    <div v-if="!gameState" style="display: flex; gap: 10px; align-items: center;">
+      <input v-model="pseudo" placeholder="Votre pseudo" style="padding: 6px;" />
+      <input v-model="roomId" placeholder="Code de la room (ex: SALON-1)" style="padding: 6px;" />
+      <button @click="joinGame" style="padding: 6px 12px; cursor: pointer;">Rejoindre la partie</button>
     </div>
 
-    <!-- Vue de jeu active : rendu Canvas + commandes + état joueurs en direct -->
+    <!-- Vue de jeu active -->
     <div v-else style="display: flex; gap: 20px; align-items: flex-start; margin-top: 20px; flex-wrap: wrap;">
       <GameCanvas ref="canvasRef" :game-state="gameState" />
 
       <div>
-        <h3>Manette (ou Flèches / ZQSD + Espace)</h3>
+        <p><strong>Salon :</strong> {{ roomId }} | <strong>Temps :</strong> {{ gameState.timer }}s</p>
+        <h3>Manette (Flèches / ZQSD + Espace)</h3>
         <button @click="move('UP')">⬆️ Haut</button><br><br>
         <button @click="move('LEFT')">⬅️ Gauche</button>
         <button @click="move('RIGHT')">➡️ Droite</button><br><br>
         <button @click="move('DOWN')">⬇️ Bas</button>
         <button @click="placeBomb" style="background: red; color: white; margin-left: 8px;">🧨 Poser une bombe</button>
 
-        <!-- Aperçu brut des données joueurs pour le debug -->
         <div style="background: #f4f4f4; padding: 15px; border-radius: 8px; margin-top: 16px;">
           <h3>Joueurs (En direct)</h3>
           <pre>{{ gameState.players }}</pre>
@@ -96,10 +90,9 @@ const joinGame = () => {
       </div>
     </div>
 
-    <!-- Journal des événements reçus -->
     <div style="margin-top: 30px; color: gray;">
       <h3>Logs :</h3>
-      <p v-for="msg in messages" :key="msg">{{ msg }}</p>
+      <p v-for="(msg, idx) in messages" :key="idx">{{ msg }}</p>
     </div>
   </div>
 </template>
