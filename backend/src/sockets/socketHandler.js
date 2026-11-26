@@ -1,4 +1,4 @@
-const Game = require('../gameEngine/Game');
+const Game = require('../gameEngine/game');
 const startGameLoop = require('../gameEngine/gameLoop');
 
 // Variable globale temporaire pour stocker les parties en cours
@@ -78,28 +78,27 @@ module.exports = function setupSockets(io) {
     });
 
     // ==========================================
-    // 3. DÉCONNEXION (FERMETURE DU NAVIGATEUR)
+    // 3. DÉCONNEXION (FERMETURE / F5)
     // ==========================================
     socket.on('disconnect', () => {
-      console.log(` Joueur déconnecté : ${socket.id}`);
+      console.log(`🔴 Joueur déconnecté : ${socket.id}`);
       const roomId = socket.data.roomId;
       
       if (roomId && activeGames[roomId]) {
-        // Avertir les autres joueurs du salon
         io.to(roomId).emit('roomUpdated', { 
           message: `${socket.data.pseudo || 'Un joueur'} a quitté.` 
         });
         
-        //  AJOUT : Retirer le joueur du GameState s'il quitte en pleine partie
         if (activeGames[roomId].state.players[socket.id]) {
             delete activeGames[roomId].state.players[socket.id];
             console.log(`🧹 ${socket.data.pseudo} retiré du GameState de la room ${roomId}`);
         }
         
-        // Si le salon est vide, on peut nettoyer la mémoire
+        // Si le salon est vide, on stoppe la boucle de jeu ET on nettoie la mémoire
         if (Object.keys(activeGames[roomId].state.players).length === 0) {
+            activeGames[roomId].state.status = 'ENDED'; // 🟢 Stoppe le setInterval dans gameLoop.js
             delete activeGames[roomId];
-            console.log(`🗑️ Room ${roomId} vide, partie supprimée de la mémoire.`);
+            console.log(`🗑️ Room ${roomId} vide, boucle arrêtée et partie supprimée.`);
         }
       }
     });
