@@ -1,9 +1,10 @@
 const TICK_RATE = 30;
 
 function startGameLoop(io, gameInstance) {
-  console.log(`Boucle de jeu démarrée pour la room ${gameInstance.roomId}`);
+  console.log(`⏱️ Boucle de jeu démarrée pour la room ${gameInstance.roomId}`);
   gameInstance.state.status = 'PLAYING';
   let frameCount = 0;
+  const initialPlayerCount = Object.keys(gameInstance.state.players).length;
 
   const intervalId = setInterval(() => {
     frameCount++;
@@ -21,7 +22,6 @@ function startGameLoop(io, gameInstance) {
       const bomb = state.bombs[i];
       if (now >= bomb.explodeAt) {
         state.bombs.splice(i, 1);
-        // Appel de la logique d'explosion en croix
         gameInstance.processExplosion(bomb, now);
       }
     }
@@ -33,13 +33,20 @@ function startGameLoop(io, gameInstance) {
       }
     }
 
-    // 4. DIFFUSION AU FRONTEND
+    // 4. CONDITION DE VICTOIRE (Dernier survivant ou élimination en test solo)
+    const alivePlayers = Object.values(state.players).filter((p) => p.isAlive);
+    if ((initialPlayerCount >= 2 && alivePlayers.length <= 1) || (initialPlayerCount === 1 && alivePlayers.length === 0)) {
+      state.status = 'ENDED';
+    }
+
+    // 5. DIFFUSION AU FRONTEND
     io.to(gameInstance.roomId).emit('gameStateUpdate', state);
 
-    // 5. CONDITION DE FIN
+    // 6. CONDITION DE FIN
     if (state.status === 'ENDED') {
       clearInterval(intervalId);
       io.to(gameInstance.roomId).emit('gameOver', { message: "Partie terminée !" });
+      console.log(`🛑 Partie terminée pour la room ${gameInstance.roomId}`);
     }
 
   }, 1000 / TICK_RATE);

@@ -1,10 +1,11 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, onUnmounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import GameHud from '@/components/game/GameHud.vue'
 import GameOverModal from '@/components/game/GameOverModal.vue'
-import BoardPreview from '@/components/game/BoardPreview.vue'
-import { leaveRoom, session } from '@/stores/session'
+import GameCanvas from '@/components/gameCanvas.vue'
+import { playerControls } from '@/composables/playerControls.js'
+import { leaveRoom, sendBomb, sendMove, session } from '@/stores/session'
 import { computeResult } from '@/utils/hud'
 import { generateRoomCode } from '@/utils/format'
 
@@ -13,12 +14,23 @@ const props = defineProps({
 })
 
 const router = useRouter()
+const canvasRef = ref(null)
 
 const state = computed(() => session.gameState)
 const me = computed(() => state.value?.players?.[session.myId] ?? null)
 const result = computed(() => computeResult(state.value, session.myId, Boolean(session.gameOverMessage)))
 const spectating = computed(() => me.value && !me.value.isAlive && !result.value)
 const disconnected = computed(() => !session.connected && !result.value)
+
+const { resetControls } = playerControls({
+  onMove: sendMove,
+  onBomb: sendBomb,
+  isEnabled: () => Boolean(me.value?.isAlive && !result.value),
+  canMove: () => canvasRef.value?.canPlayerMove(session.myId) ?? true,
+  repeatMs: 140,
+})
+
+onUnmounted(() => resetControls())
 
 function goTo(name, params) {
   leaveRoom()
@@ -37,9 +49,8 @@ const openScoreboard = () => goTo('scoreboard')
     <GameHud :state="state" :my-id="session.myId" :room-id="roomId" @quit="quit" />
 
     <section class="board-area" aria-label="Zone de jeu">
-      <!-- Emplacement du moteur de rendu : remplacer BoardPreview par <GameCanvas> (Rôle 3) -->
       <div class="board-slot">
-        <BoardPreview v-if="state" :state="state" :my-id="session.myId" />
+        <GameCanvas v-if="state" ref="canvasRef" :game-state="state" />
         <p v-else class="loading" role="status">Chargement de la partie…</p>
 
         <div v-if="spectating" class="banner" role="status">💀 Vous êtes éliminé — mode spectateur</div>

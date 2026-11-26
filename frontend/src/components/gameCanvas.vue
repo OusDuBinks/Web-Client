@@ -11,6 +11,7 @@
 
 <script setup>
 import { ref, onMounted, onUnmounted } from 'vue'
+import { playerColor } from '@/utils/colors'
 
 const props = defineProps({
   gameState: {
@@ -45,8 +46,8 @@ const fallbackState = {
     [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
   ],
   players: {
-    p1: { id: 'p1', pseudo: 'J1', x: 1, y: 1, isAlive: true },
-    p2: { id: 'p2', pseudo: 'J2', x: 9, y: 9, isAlive: true }
+    p1: { id: 'p1', pseudo: 'J1', color: 'red', x: 1, y: 1, isAlive: true },
+    p2: { id: 'p2', pseudo: 'J2', color: 'blue', x: 9, y: 9, isAlive: true }
   },
   bombs: [],
   explosions: []
@@ -119,7 +120,6 @@ const updateAndDrawPlayers = (playersObj) => {
     if (!activeIds.has(id)) visualPlayers.delete(id)
   }
 
-  const playerColors = ['#ef4444', '#22c55e', '#3b82f6', '#eab308']
   const lerpFactor = 0.35
 
   playersList.forEach((player, index) => {
@@ -151,7 +151,8 @@ const updateAndDrawPlayers = (playersObj) => {
     const centerX = current.x * tileSize + tileSize / 2
     const centerY = current.y * tileSize + tileSize / 2
 
-    ctx.fillStyle = playerColors[index % playerColors.length]
+    // Couleur choisie par le joueur dans le salon (Rôle 4)
+    ctx.fillStyle = playerColor(player, index)
     ctx.beginPath()
     ctx.arc(centerX, centerY, tileSize * 0.34, 0, Math.PI * 2)
     ctx.fill()
@@ -215,10 +216,12 @@ onUnmounted(() => {
 .game-view {
   display: flex;
   justify-content: center;
-  padding: 16px;
+  width: 100%;
 }
 
 .game-canvas {
+  max-width: 100%;
+  height: auto;
   border: 2px solid #475569;
   border-radius: 6px;
 }

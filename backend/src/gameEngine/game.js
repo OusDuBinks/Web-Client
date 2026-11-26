@@ -35,7 +35,7 @@ class Game {
     return map;
   }
 
-  addPlayer(socketId, pseudo) {
+  addPlayer(socketId, pseudo, color = 'white') {
     const spawns = [{ x: 1, y: 1 }, { x: 9, y: 9 }, { x: 9, y: 1 }, { x: 1, y: 9 }];
     const playerIndex = Object.keys(this.state.players).length;
     const spawnPoint = spawns[playerIndex % 4];
@@ -43,6 +43,7 @@ class Game {
     this.state.players[socketId] = {
       id: socketId,
       pseudo: pseudo,
+      color: color,
       x: spawnPoint.x, 
       y: spawnPoint.y,
       speed: 3,
