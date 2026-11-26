@@ -1,0 +1,195 @@
+<script setup>
+import { ref } from 'vue'
+import { RouterLink, useRouter } from 'vue-router'
+import ProfileForm from '@/components/ProfileForm.vue'
+import { session, saveProfile } from '@/stores/session'
+import { generateRoomCode, isValidPseudo, normalizeRoomCode } from '@/utils/format'
+
+const router = useRouter()
+
+const pseudo = ref(session.pseudo)
+const color = ref(session.color)
+const roomCode = ref('')
+const showErrors = ref(false)
+const codeError = ref('')
+
+function validateProfile() {
+  showErrors.value = true
+  if (!isValidPseudo(pseudo.value)) {
+    document.getElementById('home-pseudo')?.focus()
+    return false
+  }
+  saveProfile({ pseudo: pseudo.value, color: color.value })
+  return true
+}
+
+function createRoom() {
+  if (!validateProfile()) return
+  router.push({ name: 'lobby', params: { roomId: generateRoomCode() } })
+}
+
+function joinExistingRoom() {
+  codeError.value = ''
+  if (!validateProfile()) return
+  const code = normalizeRoomCode(roomCode.value)
+  if (code.length < 4) {
+    codeError.value = 'Saisissez le code du salon (4 caractères minimum).'
+    return
+  }
+  router.push({ name: 'lobby', params: { roomId: code } })
+}
+</script>
+
+<template>
+  <div class="container home">
+    <section class="hero">
+      <p class="eyebrow">Multijoueur en ligne · 2 à 4 joueurs</p>
+      <h1>Posez vos bombes,<br />soyez le dernier debout.</h1>
+      <p class="muted lead">
+        Chaque joueur joue depuis sa propre machine. Créez un salon, partagez le code à vos amis et
+        lancez la partie.
+      </p>
+      <ul class="rules">
+        <li><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd> ou <kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd> pour se déplacer</li>
+        <li><kbd>Espace</kbd> pour poser une bombe</li>
+        <li>💣 🔥 ⚡ Ramassez les bonus cachés dans les briques</li>
+      </ul>
+      <RouterLink :to="{ name: 'scoreboard' }" class="btn btn-secondary">🏆 Voir le classement</RouterLink>
+    </section>
+
+    <section class="card play" aria-labelledby="play-title">
+      <h2 id="play-title">Jouer</h2>
+
+      <ProfileForm
+        v-model:pseudo="pseudo"
+        v-model:color="color"
+        :show-errors="showErrors"
+        id-prefix="home"
+      />
+
+      <div class="actions">
+        <button type="button" class="btn btn-primary btn-block" @click="createRoom">
+          Créer un salon
+        </button>
+
+        <div class="separator" aria-hidden="true"><span>ou</span></div>
+
+        <form class="join" @submit.prevent="joinExistingRoom">
+          <div class="field">
+            <label for="room-code">Code d'un salon existant</label>
+            <div class="join-row">
+              <input
+                id="room-code"
+                v-model="roomCode"
+                class="input code-input"
+                type="text"
+                maxlength="12"
+                autocomplete="off"
+                placeholder="ex. K7QXM"
+                :aria-invalid="Boolean(codeError)"
+                :aria-describedby="codeError ? 'room-code-error' : undefined"
+              />
+              <button type="submit" class="btn btn-secondary">Rejoindre</button>
+            </div>
+            <p v-if="codeError" id="room-code-error" class="error-text">{{ codeError }}</p>
+          </div>
+        </form>
+      </div>
+    </section>
+  </div>
+</template>
+
+<style scoped>
+.home {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr;
+  gap: clamp(1.5rem, 5vw, 4rem);
+  align-items: center;
+  padding-block: 1rem;
+}
+
+.eyebrow {
+  margin-bottom: 0.75rem;
+  color: var(--accent);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 0.8rem;
+}
+
+.lead {
+  font-size: 1.1rem;
+  max-width: 42ch;
+}
+
+.rules {
+  display: grid;
+  gap: 0.5rem;
+  margin: 1.5rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+kbd {
+  display: inline-block;
+  min-width: 1.8em;
+  margin-right: 0.2em;
+  padding: 0.1em 0.4em;
+  border: 1px solid var(--border);
+  border-bottom-width: 3px;
+  border-radius: 6px;
+  background: var(--surface-2);
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  text-align: center;
+}
+
+.play h2 {
+  margin-bottom: 1.25rem;
+}
+
+.actions {
+  display: grid;
+  gap: 1rem;
+  margin-top: 1.5rem;
+}
+
+.separator {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.separator::before,
+.separator::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+
+.join-row {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.code-input {
+  text-transform: uppercase;
+  letter-spacing: 0.15em;
+  font-family: var(--font-mono);
+}
+
+@media (max-width: 820px) {
+  .home {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 420px) {
+  .join-row {
+    flex-direction: column;
+  }
+}
+</style>
