@@ -1,6 +1,8 @@
-# Bomberman Multijoueur 
+# Bomberman Multijoueur
 
 Jeu d'action multijoueur en temps reel (2 a 4 joueurs), developpe dans le cadre du **Master MIASHS** (Developpement Client Web 2).
+
+Le jeu est egalement accessible en ligne a l'adresse suivante : **[https://bomberman.ol-portfolio.com](https://bomberman.ol-portfolio.com)**.
 
 ---
 
@@ -115,4 +117,5 @@ Pour jouer depuis plusieurs ordinateurs connectes au meme reseau Wi-Fi :
 ```bash
 cd frontend
 npm run dev -- --host
+
 ```
