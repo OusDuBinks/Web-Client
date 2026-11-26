@@ -1,81 +1,98 @@
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, onUnmounted } from 'vue'
 import { io } from 'socket.io-client'
+import GameCanvas from './components/gameCanvas.vue'
+import { playerControls } from './composables/playerControls.js'
 
-// Connexion au Backend (Rôle 1)
 const socket = io('http://localhost:3000')
 
 const gameState = ref(null)
+const canvasRef = ref(null)
+const myPlayerId = ref(null)
 const pseudo = ref('TestPlayer' + Math.floor(Math.random() * 100))
+const roomId = ref('LOBBY-TEST') // 🟢 Permet de créer/rejoindre n'importe quelle partie
 const messages = ref([])
 
+const move = (direction) => {
+  socket.emit('playerMove', direction)
+}
+
+const placeBomb = () => {
+  socket.emit('placeBomb')
+}
+
+// 🟢 On désactive les contrôles si la partie n'est pas lancée OU si le joueur est mort
+const { resetControls } = playerControls({
+  onMove: move,
+  onBomb: placeBomb,
+  isEnabled: () => Boolean(gameState.value?.players?.[myPlayerId.value]?.isAlive),
+  canMove: () => canvasRef.value?.canPlayerMove(myPlayerId.value) ?? true,
+  repeatMs: 140
+})
+
 onMounted(() => {
-  socket.on('connect', () => messages.value.push('🟢 Connecté au serveur Socket.IO !'))
-  
+  socket.on('connect', () => {
+    myPlayerId.value = socket.id
+    messages.value.push('🟢 Connecté au serveur Socket.IO !')
+  })
+
   socket.on('roomUpdated', (data) => messages.value.push(`👥 Room: ${data.message}`))
-  
+
   socket.on('gameReady', (data) => {
     messages.value.push('🚀 Le jeu démarre !')
     gameState.value = data.gameState
   })
 
-  // Réception de la photographie du jeu 30 fois par seconde !
   socket.on('gameStateUpdate', (state) => {
     gameState.value = state
   })
 })
 
+onUnmounted(() => {
+  resetControls()
+  socket.disconnect()
+})
 
 const joinGame = () => {
-  socket.emit('joinRoom', { roomId: 'LOBBY-TEST', pseudo: pseudo.value })
+  if (!roomId.value.trim() || !pseudo.value.trim()) return
+  socket.emit('joinRoom', { roomId: roomId.value.trim(), pseudo: pseudo.value.trim() })
 }
-
-const move = (direction) => {
-  console.log('Envoi de la direction :', direction); 
-  socket.emit('playerMove', direction);
-}
-
 </script>
 
 <template>
   <div style="font-family: sans-serif; padding: 20px;">
     <h1>💣 Console de Test Bomberman</h1>
-    
-    <div v-if="!gameState">
-      <input v-model="pseudo" placeholder="Votre pseudo" style="padding: 5px;" />
-      <button @click="joinGame" style="padding: 5px 10px; margin-left: 10px;">Rejoindre la partie</button>
+
+    <!-- Écran d'entrée avec choix du pseudo ET du code de salon -->
+    <div v-if="!gameState" style="display: flex; gap: 10px; align-items: center;">
+      <input v-model="pseudo" placeholder="Votre pseudo" style="padding: 6px;" />
+      <input v-model="roomId" placeholder="Code de la room (ex: SALON-1)" style="padding: 6px;" />
+      <button @click="joinGame" style="padding: 6px 12px; cursor: pointer;">Rejoindre la partie</button>
     </div>
 
-    <!-- Interface de jeu brute -->
-    <div v-else style="display: flex; gap: 20px; margin-top: 20px;">
-      
-      <!-- Contrôles -->
+    <!-- Vue de jeu active -->
+    <div v-else style="display: flex; gap: 20px; align-items: flex-start; margin-top: 20px; flex-wrap: wrap;">
+      <GameCanvas ref="canvasRef" :game-state="gameState" />
+
       <div>
-        <h3>Manette</h3>
+        <p><strong>Salon :</strong> {{ roomId }} | <strong>Temps :</strong> {{ gameState.timer }}s</p>
+        <h3>Manette (Flèches / ZQSD + Espace)</h3>
         <button @click="move('UP')">⬆️ Haut</button><br><br>
         <button @click="move('LEFT')">⬅️ Gauche</button>
         <button @click="move('RIGHT')">➡️ Droite</button><br><br>
         <button @click="move('DOWN')">⬇️ Bas</button>
-        <button @click="socket.emit('placeBomb')" style="background: red; color: white;">🧨 Poser une bombe</button>
-      </div>
+        <button @click="placeBomb" style="background: red; color: white; margin-left: 8px;">🧨 Poser une bombe</button>
 
-      <!-- Affichage du GameState en direct -->
-      <div style="background: #f4f4f4; padding: 15px; border-radius: 8px;">
-        <h3>Joueurs (En direct)</h3>
-        <pre>{{ gameState.players }}</pre>
+        <div style="background: #f4f4f4; padding: 15px; border-radius: 8px; margin-top: 16px;">
+          <h3>Joueurs (En direct)</h3>
+          <pre>{{ gameState.players }}</pre>
+        </div>
       </div>
-
-      <div style="background: #e8f4f8; padding: 15px; border-radius: 8px;">
-        <h3>Carte générée (0 = vide, 1 = mur, 2 = brique)</h3>
-        <pre v-for="(row, index) in gameState.map" :key="index">{{ row }}</pre>
-      </div>
-
     </div>
 
-    <!-- Logs du serveur -->
     <div style="margin-top: 30px; color: gray;">
       <h3>Logs :</h3>
-      <p v-for="msg in messages" :key="msg">{{ msg }}</p>
+      <p v-for="(msg, idx) in messages" :key="idx">{{ msg }}</p>
     </div>
   </div>
 </template>
