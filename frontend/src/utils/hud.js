@@ -4,9 +4,9 @@
 export const BASE_STATS = { maxBombs: 1, bombPower: 2, speed: 3 }
 
 const STAT_DEFS = [
-  { id: 'maxBombs', icon: '💣', label: 'Bombes simultanées' },
-  { id: 'bombPower', icon: '🔥', label: 'Portée de flamme' },
-  { id: 'speed', icon: '⚡', label: 'Vitesse' },
+  { id: 'maxBombs', icon: '💣', label: 'Mines de proximité' },
+  { id: 'bombPower', icon: '🔥', label: 'Portée de déflagration' },
+  { id: 'speed', icon: '⚡', label: 'Vitesse (Rune de Rapidité)' },
 ]
 
 /** Liste des statistiques d'un joueur ; `boosted` = bonus ramassé (au-dessus de la valeur de départ) */
