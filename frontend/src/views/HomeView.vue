@@ -28,8 +28,9 @@ function validateProfile() {
 function createNewRoom() {
   if (!validateProfile()) return
   const code = generateRoomCode()
-  createRoom(code)
-  router.push({ name: 'lobby', params: { roomId: code } })
+  createRoom(code, (response) => {
+    if (response.ok) router.push({ name: 'lobby', params: { roomId: code } })
+  })
 }
 
 // Rejoint un salon existant à partir du code saisi
@@ -78,6 +79,7 @@ function joinExistingRoom() {
         <button type="button" class="btn btn-primary btn-block" @click="createNewRoom">
           Créer un salon
         </button>
+        <p v-if="session.roomError" class="error-text" role="alert">{{ session.roomError }}</p>
 
         <div class="separator" aria-hidden="true"><span>ou</span></div>
 

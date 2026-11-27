@@ -5,7 +5,15 @@ import GameHud from '@/components/game/GameHud.vue'
 import GameOverModal from '@/components/game/GameOverModal.vue'
 import GameCanvas from '@/components/GameCanvas.vue'
 import { playerControls } from '@/composables/playerControls.js'
-import { leaveRoom, sendBomb, sendMove, session } from '@/stores/session'
+import {
+  createRoom,
+  joinReplayGeneration,
+  leaveRoom,
+  requestReplay,
+  sendBomb,
+  sendMove,
+  session,
+} from '@/stores/session'
 import { computeResult } from '@/utils/hud'
 import { generateRoomCode } from '@/utils/format'
 import {
@@ -22,6 +30,7 @@ const props = defineProps({
 
 const router = useRouter()
 const canvasRef = ref(null)
+const replayGenerationToOpen = ref(null)
 
 // Données réactives sur l'état de la partie et du joueur local
 const state = computed(() => session.gameState)
@@ -84,14 +93,49 @@ watch(
 
 onUnmounted(() => resetControls())
 
+watch(
+  () => session.pendingGenerationId,
+  (generationId) => {
+    if (!generationId || session.roomId !== props.roomId) return
+    replayGenerationToOpen.value = generationId
+    if (!joinReplayGeneration()) replayGenerationToOpen.value = null
+  },
+)
+
+watch(
+  () => [session.roomId, session.generationId],
+  ([roomId, generationId]) => {
+    if (roomId !== props.roomId || generationId !== replayGenerationToOpen.value) return
+    replayGenerationToOpen.value = null
+    router.push({ name: 'lobby', params: { roomId: props.roomId } })
+  },
+)
+
+watch(
+  () => session.roomError,
+  (message) => {
+    if (message) replayGenerationToOpen.value = null
+  },
+)
+
 function goTo(name, params) {
   leaveRoom()
   router.push({ name, params })
 }
 
 const quit = () => goTo('home')
-const replaySameRoom = () => goTo('lobby', { roomId: props.roomId })
-const newRoom = () => goTo('lobby', { roomId: generateRoomCode() })
+const replaySameRoom = () => requestReplay()
+const newRoom = () => {
+  leaveRoom()
+  const roomId = generateRoomCode()
+  createRoom(roomId, (response) => {
+    router.push(
+      response.ok
+        ? { name: 'lobby', params: { roomId } }
+        : { name: 'home' },
+    )
+  })
+}
 const openScoreboard = () => goTo('scoreboard')
 </script>
 
@@ -124,6 +168,8 @@ const openScoreboard = () => goTo('scoreboard')
       v-if="result"
       :result="result"
       :my-id="session.myId"
+      :replay-waiting="session.replayWaiting"
+      :replay-message="session.roomError"
       @replay="replaySameRoom"
       @new-room="newRoom"
       @scoreboard="openScoreboard"

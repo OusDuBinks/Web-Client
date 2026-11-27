@@ -5,6 +5,8 @@ import { playerColor } from '@/utils/colors'
 const props = defineProps({
   result: { type: Object, required: true },
   myId: { type: String, default: null },
+  replayWaiting: { type: Boolean, default: false },
+  replayMessage: { type: String, default: '' },
 })
 
 defineEmits(['replay', 'new-room', 'scoreboard', 'home'])
@@ -49,8 +51,14 @@ onMounted(() => primaryButton.value?.focus())
 
       <!-- Boutons de navigation post-partie -->
       <div class="actions">
-        <button ref="primaryButton" type="button" class="btn btn-primary" @click="$emit('replay')">
-          🔄 Rejouer
+        <button
+          ref="primaryButton"
+          type="button"
+          class="btn btn-primary"
+          :disabled="replayWaiting"
+          @click="$emit('replay')"
+        >
+          {{ replayWaiting ? 'En attente de l’hôte…' : '🔄 Rejouer' }}
         </button>
         <button type="button" class="btn btn-secondary" @click="$emit('new-room')">
           Nouveau salon
@@ -58,6 +66,7 @@ onMounted(() => primaryButton.value?.focus())
         <button type="button" class="btn btn-secondary" @click="$emit('scoreboard')">Voir les scores</button>
         <button type="button" class="btn btn-secondary" @click="$emit('home')">Accueil</button>
       </div>
+      <p v-if="replayMessage" class="muted" role="status">{{ replayMessage }}</p>
     </div>
   </div>
 </template>

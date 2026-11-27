@@ -58,6 +58,7 @@ function startGameLoop(io, gameInstance) {
   console.log(`⏱️ Boucle de jeu démarrée pour la room ${gameInstance.roomId}`);
   gameInstance.state.status = 'PLAYING';
   gameInstance.events.push('Début de la partie');
+  const socketRoomId = gameInstance.socketRoomId || gameInstance.roomId;
 
   let frameCount = 0;
   const startedAt = Date.now();
@@ -104,12 +105,12 @@ function startGameLoop(io, gameInstance) {
     }
 
     // 5. Diffusion de la photographie complète de l'arène à tous les joueurs du salon
-    io.to(gameInstance.roomId).emit('gameStateUpdate', state);
+    io.to(socketRoomId).emit('gameStateUpdate', state);
 
     // 6. Arrêt de la boucle et sauvegarde en base de données si la partie est terminée
     if (state.status === 'ENDED') {
       clearInterval(intervalId);
-      io.to(gameInstance.roomId).emit('gameOver', { message: 'Partie terminée !' });
+      io.to(socketRoomId).emit('gameOver', { message: 'Partie terminée !' });
       console.log(`🛑 Partie terminée pour la room ${gameInstance.roomId}`);
 
       const durationSeconds = Math.max(1, Math.round((Date.now() - startedAt) / 1000));
