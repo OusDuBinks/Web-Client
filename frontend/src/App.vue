@@ -24,9 +24,11 @@ import AppNav from '@/components/AppNav.vue'
 
 .app-footer {
   padding-block: 1.25rem;
-  border-top: 1px solid var(--border);
+  border-top: 4px solid var(--ink);
+  background: var(--surface);
   color: var(--muted);
-  font-size: 0.85rem;
+  font-size: 0.8rem;
+  font-weight: 600;
   text-align: center;
 }
 </style>

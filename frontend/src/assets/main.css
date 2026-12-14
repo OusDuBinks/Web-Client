@@ -1,26 +1,35 @@
-/* Variables de couleurs et polices du thème */
+/* =========================================================
+   Charte graphique « Retro simple » (UI-01)
+   Inspirée des leaderboards rétro : panneaux blancs à contour
+   pixel noir, lignes grises, texte sans-serif en capitales.
+   Peu de couleurs : noir, blanc, gris + or pour la mise en avant.
+   ========================================================= */
+
 :root {
-  color-scheme: dark;
+  color-scheme: light;
 
-  --bg: #12141d;
-  --surface: #1c1f2c;
-  --surface-2: #262a3b;
-  --border: #343a52;
-  --text: #eef0f6;
-  --muted: #a3a9bf;
+  --bg: #b4a8db; /* lavande */
+  --surface: #ffffff;
+  --surface-2: #e8e8ec; /* gris des lignes */
+  --surface-3: #d9d9df;
+  --border: #111111;
+  --ink: #111111;
+  --text: #111111;
+  --muted: #5d5d66;
 
-  --accent: #ff8a1f;
-  --accent-hover: #ffa14d;
-  --accent-2: #ffd23f;
-  --danger: #ff5a4f;
-  --success: #3ddc84;
-  --info: #3fa7ff;
+  --accent: #111111; /* action principale : noir */
+  --accent-hover: #333333;
+  --gold: #f2c230; /* mise en avant (1er, joueur local, sélection) */
+  --danger: #d93636;
+  --success: #1f9d48;
+  --info: #3460c9;
 
-  --radius: 14px;
-  --radius-sm: 10px;
-  --shadow: 0 10px 30px rgb(0 0 0 / 0.35);
-  --font: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-  --font-mono: ui-monospace, 'Cascadia Mono', Consolas, 'Courier New', monospace;
+  --radius: 0;
+  --radius-sm: 6px; /* seules les lignes grises sont légèrement arrondies */
+  --p: 4px; /* taille d'un « pixel » du contour */
+
+  --font: 'Montserrat', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+  --font-mono: ui-monospace, 'Cascadia Mono', Consolas, monospace;
 }
 
 *,
@@ -37,11 +46,10 @@ body {
   margin: 0;
   min-height: 100vh;
   font-family: var(--font);
+  font-weight: 500;
   line-height: 1.5;
   color: var(--text);
-  background:
-    radial-gradient(circle at 50% -20%, #2a2140 0%, transparent 55%),
-    var(--bg);
+  background: var(--bg);
 }
 
 #app {
@@ -53,12 +61,23 @@ body {
 h1,
 h2,
 h3 {
+  margin: 0 0 0.6em;
+  font-weight: 800;
   line-height: 1.2;
-  margin: 0 0 0.5em;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
 }
 
 h1 {
-  font-size: clamp(1.6rem, 4vw, 2.4rem);
+  font-size: clamp(1.5rem, 4vw, 2.1rem);
+}
+
+h2 {
+  font-size: 1.15rem;
+}
+
+h3 {
+  font-size: 0.85rem;
 }
 
 p {
@@ -66,7 +85,7 @@ p {
 }
 
 a {
-  color: var(--accent-2);
+  color: var(--ink);
 }
 
 img,
@@ -74,18 +93,32 @@ svg {
   max-width: 100%;
 }
 
-/* Conteneur principal et cartes */
+/* ---------- Mise en page ---------- */
+
 .container {
   width: min(1100px, 100% - 2rem);
   margin-inline: auto;
 }
 
-.card {
+/*
+  Panneau à contour pixel : le cadre noir est dessiné avec des ombres
+  pleines, ce qui donne des coins « en escalier » comme en pixel art.
+  Les ombres ne prennent pas de place : la marge réserve l'espace du cadre.
+*/
+.card,
+.pixel-frame {
+  margin: calc(var(--p) * 2);
+  padding: clamp(1rem, 3vw, 1.75rem);
   background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: clamp(1rem, 3vw, 1.5rem);
-  box-shadow: var(--shadow);
+  box-shadow:
+    0 calc(var(--p) * -1) 0 0 var(--ink),
+    0 var(--p) 0 0 var(--ink),
+    calc(var(--p) * -1) 0 0 0 var(--ink),
+    var(--p) 0 0 0 var(--ink),
+    0 calc(var(--p) * -3) 0 calc(var(--p) * -1) var(--ink),
+    0 calc(var(--p) * 3) 0 calc(var(--p) * -1) var(--ink),
+    calc(var(--p) * -3) 0 0 calc(var(--p) * -1) var(--ink),
+    calc(var(--p) * 3) 0 0 calc(var(--p) * -1) var(--ink);
 }
 
 .stack > * + * {
@@ -96,38 +129,44 @@ svg {
   color: var(--muted);
 }
 
-/* Styles des boutons */
+/* ---------- Boutons ---------- */
+
 .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  min-height: 44px;
-  padding: 0.6rem 1.15rem;
-  border-radius: var(--radius-sm);
-  border: 1px solid transparent;
+  min-height: 44px; /* cible tactile confortable */
+  padding: 0.6rem 1.1rem;
+  border: 3px solid var(--ink);
+  border-radius: 0;
+  background: var(--surface);
+  color: var(--ink);
   font: inherit;
-  font-weight: 650;
+  font-size: 0.85rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
   text-decoration: none;
   cursor: pointer;
-  transition:
-    background-color 0.15s,
-    transform 0.1s,
-    border-color 0.15s;
+}
+
+.btn:hover:not(:disabled) {
+  background: var(--surface-2);
 }
 
 .btn:active:not(:disabled) {
-  transform: translateY(1px);
+  transform: translateY(2px);
 }
 
 .btn:disabled {
-  opacity: 0.55;
+  opacity: 0.45;
   cursor: not-allowed;
 }
 
 .btn-primary {
   background: var(--accent);
-  color: #1d1205;
+  color: #ffffff;
 }
 
 .btn-primary:hover:not(:disabled) {
@@ -135,36 +174,30 @@ svg {
 }
 
 .btn-secondary {
-  background: var(--surface-2);
-  color: var(--text);
-  border-color: var(--border);
-}
-
-.btn-secondary:hover:not(:disabled) {
-  border-color: var(--muted);
+  background: var(--surface);
 }
 
 .btn-danger {
-  background: transparent;
+  border-color: var(--danger);
   color: var(--danger);
-  border-color: currentColor;
 }
 
 .btn-danger:hover:not(:disabled) {
-  background: rgb(255 90 79 / 0.12);
+  background: #fbe9e9;
 }
 
 .btn-sm {
   min-height: 36px;
-  padding: 0.35rem 0.8rem;
-  font-size: 0.9rem;
+  padding: 0.35rem 0.75rem;
+  font-size: 0.75rem;
 }
 
 .btn-block {
   width: 100%;
 }
 
-/* Champs de formulaire et messages d'erreur */
+/* ---------- Formulaires ---------- */
+
 .field {
   display: flex;
   flex-direction: column;
@@ -173,22 +206,25 @@ svg {
 
 .field > label,
 .label {
-  font-weight: 600;
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
 .input {
   width: 100%;
   min-height: 44px;
-  padding: 0.6rem 0.85rem;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border);
-  background: var(--surface-2);
+  padding: 0.55rem 0.8rem;
+  border: 3px solid var(--ink);
+  border-radius: 0;
+  background: var(--surface);
   color: var(--text);
   font: inherit;
 }
 
 .input::placeholder {
-  color: #7c829a;
+  color: #8a8a94;
 }
 
 .input[aria-invalid='true'] {
@@ -198,13 +234,14 @@ svg {
 .error-text {
   margin: 0;
   color: var(--danger);
-  font-size: 0.9rem;
+  font-size: 0.85rem;
 }
 
-/* Accessibilité clavier et lecteurs d'écran */
+/* ---------- Accessibilité ---------- */
+
 :focus-visible {
-  outline: 3px solid var(--accent-2);
-  outline-offset: 2px;
+  outline: 3px solid var(--gold);
+  outline-offset: 3px;
 }
 
 .visually-hidden {
@@ -225,39 +262,39 @@ svg {
   top: -100px;
   z-index: 100;
   padding: 0.5rem 1rem;
-  border-radius: var(--radius-sm);
-  background: var(--accent);
-  color: #1d1205;
-  font-weight: 700;
+  border: 3px solid var(--ink);
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 800;
 }
 
 .skip-link:focus {
   top: 1rem;
 }
 
-/* Badges, alertes et pastilles de couleur */
+/* ---------- Badges, alertes, pastilles ---------- */
+
 .badge {
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
-  padding: 0.15rem 0.55rem;
-  border-radius: 999px;
+  padding: 0.1rem 0.5rem;
+  border-radius: var(--radius-sm);
   background: var(--surface-2);
-  border: 1px solid var(--border);
-  font-size: 0.8rem;
-  font-weight: 600;
+  font-size: 0.7rem;
+  font-weight: 800;
+  text-transform: uppercase;
 }
 
 .notice {
-  padding: 0.75rem 1rem;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--info);
-  background: rgb(63 167 255 / 0.1);
+  padding: 0.7rem 1rem;
+  border: 3px solid var(--info);
+  background: #eef2fd;
 }
 
 .notice-danger {
   border-color: var(--danger);
-  background: rgb(255 90 79 / 0.1);
+  background: #fbe9e9;
 }
 
 .color-dot {
@@ -265,11 +302,15 @@ svg {
   flex: none;
   width: 0.9rem;
   height: 0.9rem;
-  border-radius: 50%;
-  border: 2px solid rgb(0 0 0 / 0.4);
+  border: 2px solid var(--ink);
 }
 
-/* Désactive les animations si l'utilisateur le demande */
+@media (max-width: 560px) {
+  :root {
+    --p: 3px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

@@ -41,9 +41,8 @@ import { session } from '@/stores/session'
   position: sticky;
   top: 0;
   z-index: 20;
-  background: rgb(18 20 29 / 0.85);
-  backdrop-filter: blur(8px);
-  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  border-bottom: 4px solid var(--ink);
 }
 
 .nav-inner {
@@ -55,11 +54,12 @@ import { session } from '@/stores/session'
 }
 
 .brand {
+  color: var(--ink);
+  font-size: 1.1rem;
   font-weight: 800;
-  font-size: 1.15rem;
-  letter-spacing: 0.02em;
-  color: var(--text);
+  letter-spacing: 0.03em;
   text-decoration: none;
+  text-transform: uppercase;
 }
 
 nav {
@@ -76,36 +76,38 @@ ul {
 
 nav a {
   display: inline-block;
-  padding: 0.45rem 0.8rem;
+  padding: 0.4rem 0.75rem;
   border-radius: var(--radius-sm);
   color: var(--muted);
-  font-weight: 600;
+  font-size: 0.8rem;
+  font-weight: 800;
   text-decoration: none;
+  text-transform: uppercase;
 }
 
 nav a:hover {
-  color: var(--text);
+  color: var(--ink);
   background: var(--surface-2);
 }
 
 nav a.router-link-exact-active {
-  color: var(--accent);
-  background: rgb(255 138 31 / 0.12);
+  color: #ffffff;
+  background: var(--ink);
 }
 
 .status {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-  font-size: 0.85rem;
   color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 700;
 }
 
 .status::before {
   content: '';
-  width: 0.55rem;
-  height: 0.55rem;
-  border-radius: 50%;
+  width: 0.6rem;
+  height: 0.6rem;
   background: var(--danger);
 }
 
