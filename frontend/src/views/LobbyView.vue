@@ -20,21 +20,34 @@ const color = ref(session.color)
 const showErrors = ref(false)
 const copied = ref(false)
 const linkInput = ref(null)
+const isCurrentRoom = computed(() => session.roomId === props.roomId)
 
 const inviteLink = computed(
   () => `${window.location.origin}${router.resolve({ name: 'lobby', params: { roomId: props.roomId } }).href}`,
 )
 const colorLabel = computed(() => PLAYER_COLORS.find((c) => c.id === session.color)?.label ?? '')
-const gameInProgress = computed(() => session.joined && session.gameState)
+const gameInProgress = computed(() => isCurrentRoom.value && session.joined && session.gameState)
 
 // Vérifie si le joueur local est l'hôte désigné par le serveur
-const isHost = computed(() => Boolean(session.myId && session.hostId === session.myId))
-const canStart = computed(() => isHost.value && session.playerCount >= 2 && !session.connectionError)
+const isHost = computed(
+  () => isCurrentRoom.value && Boolean(session.myId && session.hostId === session.myId),
+)
+const canStart = computed(
+  () => isCurrentRoom.value && isHost.value && session.playerCount >= 2 && !session.connectionError,
+)
 
 onMounted(() => enterRoom(props.roomId))
 watch(
   () => props.roomId,
   (id) => enterRoom(id),
+)
+watch(
+  () => session.roomError,
+  (message) => {
+    if (message && session.roomId && session.roomId !== props.roomId) {
+      router.replace({ name: 'lobby', params: { roomId: session.roomId } })
+    }
+  },
 )
 
 // Redirige automatiquement tous les joueurs vers l'arène dès que l'hôte lance la partie
@@ -122,7 +135,7 @@ async function copyLink() {
           <span v-if="isHost" class="badge host-badge">👑 Hôte</span>
         </div>
 
-        <template v-if="editing">
+        <template v-if="editing && (!session.roomId || isCurrentRoom)">
           <ProfileForm
             v-model:pseudo="pseudo"
             v-model:color="color"
@@ -134,7 +147,7 @@ async function copyLink() {
           </button>
         </template>
 
-        <div v-else class="me">
+        <div v-else-if="isCurrentRoom" class="me">
           <span class="avatar" :style="{ background: colorHex(session.color) }" aria-hidden="true">💣</span>
           <div>
             <strong class="me-name">{{ session.pseudo }}</strong>
@@ -145,9 +158,11 @@ async function copyLink() {
           </button>
         </div>
 
+        <p v-if="!isCurrentRoom" class="waiting" role="status">Connexion au salon…</p>
+
         <!-- Étape 1 : le joueur confirme qu'il est prêt -->
         <button
-          v-if="!session.joined"
+          v-if="isCurrentRoom && !session.joined"
           type="button"
           class="btn btn-primary btn-block ready"
           :disabled="Boolean(session.connectionError)"
@@ -157,7 +172,7 @@ async function copyLink() {
         </button>
 
         <!-- Étape 2 : une fois prêt, l'hôte peut lancer la partie, les autres patientent -->
-        <div v-else class="ready-actions">
+        <div v-else-if="isCurrentRoom && session.joined" class="ready-actions">
           <RouterLink
             v-if="gameInProgress"
             :to="{ name: 'game', params: { roomId } }"
@@ -202,12 +217,16 @@ async function copyLink() {
 
         <div class="players-box">
           <div class="players-count">
-            <span class="label">Joueurs prêts</span>
-            <span class="count">{{ session.playerCount }} / 4</span>
+            <span class="label">Joueurs dans le salon</span>
+            <span class="count">{{ isCurrentRoom ? session.memberCount : '—' }} / 4</span>
           </div>
 
           <!-- Liste de tous les joueurs présents dans le salon (prêts ou en attente) -->
-          <ul v-if="session.players.length" class="ready-list" aria-label="Joueurs dans le salon">
+          <ul
+            v-if="isCurrentRoom && session.players.length"
+            class="ready-list"
+            aria-label="Joueurs dans le salon"
+          >
             <li v-for="p in session.players" :key="p.id">
               <span class="color-dot" :style="{ background: colorHex(p.color) }" aria-hidden="true"></span>
               <span>{{ p.pseudo }}</span>
@@ -221,12 +240,13 @@ async function copyLink() {
 
         <div class="activity-box">
           <h3 class="label">Activité du salon</h3>
-          <ul class="logs" aria-live="polite">
+          <ul v-if="isCurrentRoom" class="logs" aria-live="polite">
             <li v-for="log in session.logs" :key="log.id">
               <time class="muted">{{ log.at.toLocaleTimeString('fr-FR') }}</time> {{ log.text }}
             </li>
             <li v-if="!session.logs.length" class="muted">Connexion au serveur…</li>
           </ul>
+          <p v-else class="muted">Connexion au salon…</p>
         </div>
       </section>
     </div>
