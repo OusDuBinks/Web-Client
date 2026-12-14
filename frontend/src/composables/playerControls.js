@@ -16,6 +16,8 @@ const KEY_TO_DIR = {
   D: 'RIGHT'
 }
 
+const INITIAL_REPEAT_DELAY_MS = 250
+
 // Gère les déplacements continus et la pose de bombes au clavier
 export function playerControls({
   onMove,
@@ -26,7 +28,7 @@ export function playerControls({
 }) {
   const pressedKeys = new Set()
   let activeDirection = null
-  let moveIntervalId = null
+  let moveTimeoutId = null
 
   // Envoie le mouvement au serveur si le joueur peut bouger
   const tryMove = (direction) => {
@@ -35,9 +37,9 @@ export function playerControls({
   }
 
   const stopMovingLoop = () => {
-    if (moveIntervalId) {
-      clearInterval(moveIntervalId)
-      moveIntervalId = null
+    if (moveTimeoutId !== null) {
+      clearTimeout(moveTimeoutId)
+      moveTimeoutId = null
     }
   }
 
@@ -49,12 +51,16 @@ export function playerControls({
   }
 
   // Répète le déplacement tant qu'une touche reste appuyée
-  const startMovingLoop = () => {
+  const startMovingLoop = (delay = INITIAL_REPEAT_DELAY_MS) => {
     stopMovingLoop()
-    moveIntervalId = setInterval(() => {
-      if (!isEnabled() || !activeDirection) return
+    if (!activeDirection) return
+
+    moveTimeoutId = setTimeout(() => {
+      moveTimeoutId = null
+      if (!activeDirection) return
       tryMove(activeDirection)
-    }, repeatMs)
+      startMovingLoop(repeatMs)
+    }, delay)
   }
 
   const handleKeyDown = (e) => {
@@ -78,6 +84,7 @@ export function playerControls({
 
     e.preventDefault()
     const wasEmpty = pressedKeys.size === 0
+    const previousDirection = activeDirection
     pressedKeys.add(dir)
     activeDirection = dir
 
@@ -85,7 +92,7 @@ export function playerControls({
       tryMove(activeDirection)
     }
 
-    if (wasEmpty) {
+    if (wasEmpty || previousDirection !== dir) {
       startMovingLoop()
     }
   }
@@ -100,6 +107,11 @@ export function playerControls({
     if (activeDirection === dir) {
       const remaining = Array.from(pressedKeys)
       activeDirection = remaining.length ? remaining[remaining.length - 1] : null
+      if (activeDirection) {
+        startMovingLoop(repeatMs)
+      } else {
+        stopMovingLoop()
+      }
     }
 
     if (pressedKeys.size === 0) {
@@ -117,7 +129,7 @@ export function playerControls({
     window.removeEventListener('keydown', handleKeyDown)
     window.removeEventListener('keyup', handleKeyUp)
     window.removeEventListener('blur', resetControls)
-    stopMovingLoop()
+    resetControls()
   })
 
   return {

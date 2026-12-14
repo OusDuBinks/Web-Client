@@ -1,253 +1,528 @@
+const { randomUUID } = require('crypto');
 const Game = require('../gameEngine/game');
 const startGameLoop = require('../gameEngine/gameLoop');
 
-// Stocke les parties en cours en mémoire par code de salon
-const activeGames = {};
+const MAX_ROOM_MEMBERS = 4;
+const activeGames = new Map();
+const gamesByGeneration = new Map();
 
-// Initialise la structure des membres d'un salon (présents dans le lobby, prêts ou non)
+function normalizeRoomId(value) {
+  if (typeof value !== 'string') return null;
+  const roomId = value.trim().toUpperCase();
+  return /^[A-Z0-9-]{4,12}$/.test(roomId) ? roomId : null;
+}
+
+function getSocketRoomId(game) {
+  return `room:${game.roomId}:${game.generationId}`;
+}
+
 function ensureRoomMembers(game) {
-  if (!game.lobbyMembers) {
-    game.lobbyMembers = {};
-  }
+  if (!game.lobbyMembers) game.lobbyMembers = {};
   return game.lobbyMembers;
 }
 
-// Construit la liste des membres du salon pour l'affichage en temps réel dans le lobby
 function getRoomMembersSummary(game) {
-  const members = ensureRoomMembers(game);
-  return Object.values(members).map((m) => ({
-    id: m.id,
-    pseudo: m.pseudo,
-    color: m.color,
-    ready: Boolean(m.ready),
+  return Object.values(ensureRoomMembers(game)).map((member) => ({
+    id: member.id,
+    pseudo: member.pseudo,
+    color: member.color,
+    ready: Boolean(member.ready),
   }));
 }
 
-// Compte uniquement les membres ayant cliqué sur "Je suis prêt"
 function getReadyCount(game) {
-  return getRoomMembersSummary(game).filter((m) => m.ready).length;
+  return getRoomMembersSummary(game).filter((member) => member.ready).length;
 }
 
-// Assure l'existence de l'instance de salon et renvoie l'objet associé
-function getOrCreateRoom(roomId) {
-  if (!activeGames[roomId] || activeGames[roomId].state.status === 'ENDED') {
-    activeGames[roomId] = new Game(roomId);
-    activeGames[roomId].hostId = null;
-    activeGames[roomId].lobbyMembers = {};
-  }
-  return activeGames[roomId];
+function createGame(roomId, hostId = null) {
+  const game = new Game(roomId);
+  game.generationId = randomUUID();
+  game.socketRoomId = getSocketRoomId(game);
+  game.hostId = hostId;
+  game.lobbyMembers = {};
+  game.pendingReplay = false;
+  return game;
 }
 
-// Diffuse l'état courant du salon (membres, prêts, hôte) à tous les sockets de la room
-function broadcastRoomState(io, roomId, message = null) {
-  const game = activeGames[roomId];
-  if (!game) return;
+function registerGame(game) {
+  activeGames.set(game.roomId, game);
+  gamesByGeneration.set(game.generationId, game);
+}
 
+function getRoomState(game, message = null) {
   const players = getRoomMembersSummary(game);
-  const playerCount = getReadyCount(game);
-
-  io.to(roomId).emit('roomUpdated', {
-    roomId,
-    playerCount,
+  return {
+    roomId: game.roomId,
+    generationId: game.generationId,
+    playerCount: getReadyCount(game),
     memberCount: players.length,
     hostId: game.hostId,
     players,
     ...(message ? { message } : {}),
-  });
+  };
 }
 
-// Retire un joueur d'un salon, transfère le rôle d'hôte si l'hôte part et supprime la partie si vide
-function removePlayerFromRoom(io, socket, roomId) {
-  if (!roomId || !activeGames[roomId]) return;
+function broadcastRoomState(io, game, message = null) {
+  io.to(game.socketRoomId).emit('roomUpdated', getRoomState(game, message));
+}
 
-  const game = activeGames[roomId];
+function sendRoomError(socket, message, context = {}) {
+  socket.emit('roomError', { message, ...context });
+}
+
+function acknowledge(ack, result) {
+  if (typeof ack === 'function') ack(result);
+}
+
+function getRoomForRequest(data, socket, requireActive = true) {
+  const roomId = normalizeRoomId(data?.roomId || socket.data.roomId);
+  if (!roomId) return null;
+
+  const generationId = data?.generationId || socket.data.generationId;
+  const game = generationId
+    ? gamesByGeneration.get(generationId)
+    : activeGames.get(roomId);
+
+  if (!game || game.roomId !== roomId) return null;
+  if (requireActive && activeGames.get(roomId) !== game) return null;
+  return game;
+}
+
+function capacityError(game, socket) {
   const members = ensureRoomMembers(game);
-  const pseudo = members[socket.id]?.pseudo || socket.data.pseudo || 'Un joueur';
-  const player = game.state.players[socket.id];
+  const isMember = Object.prototype.hasOwnProperty.call(members, socket.id);
 
-  if (player) {
-    if (game.state.status === 'WAITING') {
-      delete game.state.players[socket.id];
-    } else if (game.state.status === 'PLAYING' && player.isAlive) {
-      player.isAlive = false;
-      game.events.push(`${pseudo} a quitté la partie`);
+  if (game.pendingReplay && game.hostId !== socket.id) {
+    return 'Le nouvel hôte doit rejoindre le salon avant les autres joueurs.';
+  }
+  if (!isMember && Object.keys(members).length >= MAX_ROOM_MEMBERS) {
+    return 'Ce salon est complet (4 joueurs maximum).';
+  }
+  return null;
+}
+
+function detachFromPreviousGeneration(io, socket, targetGame) {
+  const previousGenerationId = socket.data.generationId;
+  if (!previousGenerationId || previousGenerationId === targetGame.generationId) return;
+
+  const previousGame = gamesByGeneration.get(previousGenerationId);
+  if (previousGame) removePlayerFromRoom(io, socket, previousGame);
+}
+
+function admitSocket(io, socket, game, { pseudo, color, ready }) {
+  const members = ensureRoomMembers(game);
+  const existing = members[socket.id];
+  const admissionError = capacityError(game, socket);
+  if (admissionError) return admissionError;
+
+  const pendingReplayId = socket.data.pendingReplayGenerationId;
+  if (pendingReplayId && pendingReplayId !== game.generationId) {
+    const pendingGame = gamesByGeneration.get(pendingReplayId);
+    if (pendingGame?.pendingReplay) {
+      if (pendingGame.replayCreatorId !== socket.id) {
+        return 'Impossible de quitter pendant la création de la nouvelle partie.';
+      }
+      cancelPendingReplay(io, pendingGame);
+      if (activeGames.get(pendingGame.roomId) === pendingGame) {
+        return 'Impossible d’annuler la nouvelle génération.';
+      }
+    }
+    delete socket.data.pendingReplayGenerationId;
+  }
+
+  detachFromPreviousGeneration(io, socket, game);
+
+  const member = members[socket.id] || {
+    id: socket.id,
+    pseudo: pseudo || socket.data.pseudo || 'Joueur',
+    color: color || 'white',
+    ready: false,
+  };
+  member.pseudo = pseudo || member.pseudo || 'Joueur';
+  member.color = color || member.color || 'white';
+  member.ready = Boolean(member.ready || ready);
+  members[socket.id] = member;
+
+  socket.join(game.socketRoomId);
+  socket.data.pseudo = member.pseudo;
+  socket.data.roomId = game.roomId;
+  socket.data.generationId = game.generationId;
+  if (socket.data.pendingReplayGenerationId === game.generationId) {
+    delete socket.data.pendingReplayGenerationId;
+  }
+  return null;
+}
+
+function cancelPendingReplay(io, pendingGame) {
+  if (!pendingGame?.pendingReplay || Object.keys(ensureRoomMembers(pendingGame)).length > 0) return;
+
+  const sourceGame =
+    gamesByGeneration.get(pendingGame.replayFromGenerationId) || pendingGame.replaySourceGame;
+  const sourceSocketCount = sourceGame
+    ? io.sockets.adapter.rooms.get(sourceGame.socketRoomId)?.size || 0
+    : 0;
+  const sourceHasMembers =
+    sourceGame && (Object.keys(ensureRoomMembers(sourceGame)).length > 0 || sourceSocketCount > 0);
+
+  if (activeGames.get(pendingGame.roomId) === pendingGame) {
+    if (sourceHasMembers) {
+      activeGames.set(pendingGame.roomId, sourceGame);
+      gamesByGeneration.set(sourceGame.generationId, sourceGame);
+    } else {
+      activeGames.delete(pendingGame.roomId);
     }
   }
 
-  delete members[socket.id];
-  socket.leave(roomId);
-  socket.data.roomId = null;
-
-  const remainingMembers = getRoomMembersSummary(game);
-  const connectedSocketsCount = io.sockets.adapter.rooms.get(roomId)?.size || 0;
-
-  // Si l'hôte quitte le salon, transfère la main à un autre membre présent
-  if (game.hostId === socket.id) {
-    const nextHostId =
-      remainingMembers.find((m) => m.ready)?.id ||
-      remainingMembers[0]?.id ||
-      Array.from(io.sockets.adapter.rooms.get(roomId) || [])[0] ||
-      null;
-    game.hostId = nextHostId;
-  }
-
-  broadcastRoomState(io, roomId, `${pseudo} a quitté le salon.`);
-
-  if (connectedSocketsCount === 0) {
-    game.state.status = 'ENDED';
-    delete activeGames[roomId];
-    console.log(`Room ${roomId} vide, boucle arrêtée et partie supprimée.`);
+  gamesByGeneration.delete(pendingGame.generationId);
+  if (sourceGame) {
+    sourceGame.replayGenerationId = null;
+    if (!sourceHasMembers) gamesByGeneration.delete(sourceGame.generationId);
+    io.to(sourceGame.socketRoomId).emit('roomReplayCancelled', {
+      roomId: sourceGame.roomId,
+      generationId: sourceGame.generationId,
+      message: 'La nouvelle partie a été annulée car son hôte s’est déconnecté.',
+    });
   }
 }
 
-module.exports = function setupSockets(io) {
+function finalizePendingReplay(io, game, socket) {
+  if (!game.pendingReplay || game.hostId !== socket.id) return;
+
+  game.pendingReplay = false;
+  const sourceGame =
+    gamesByGeneration.get(game.replayFromGenerationId) || game.replaySourceGame;
+  if (!sourceGame) return;
+
+  io.to(sourceGame.socketRoomId).emit('roomGenerationCreated', {
+    roomId: game.roomId,
+    previousGenerationId: sourceGame.generationId,
+    generationId: game.generationId,
+  });
+}
+
+function removePlayerFromRoom(io, socket, game) {
+  if (!game) return;
+  const members = ensureRoomMembers(game);
+  const member = members[socket.id];
+  if (!member) return;
+
+  const pseudo = member.pseudo || socket.data.pseudo || 'Un joueur';
+  const player = game.state.players[socket.id];
+
+  if (player && game.state.status === 'WAITING') {
+    delete game.state.players[socket.id];
+  } else if (player && game.state.status === 'PLAYING' && player.isAlive) {
+    player.isAlive = false;
+    game.events.push(`${pseudo} a quitté la partie`);
+  }
+
+  delete members[socket.id];
+  socket.leave(game.socketRoomId);
+
+  if (socket.data.generationId === game.generationId) {
+    socket.data.roomId = null;
+    socket.data.generationId = null;
+  }
+
+  if (game.hostId === socket.id) {
+    const remainingMembers = getRoomMembersSummary(game);
+    game.hostId =
+      remainingMembers.find((remaining) => remaining.ready)?.id ||
+      remainingMembers[0]?.id ||
+      null;
+  }
+
+  broadcastRoomState(io, game, `${pseudo} a quitté le salon.`);
+
+  const connectedSocketsCount = io.sockets.adapter.rooms.get(game.socketRoomId)?.size || 0;
+  if (connectedSocketsCount === 0) {
+    if (activeGames.get(game.roomId) === game) activeGames.delete(game.roomId);
+    gamesByGeneration.delete(game.generationId);
+  }
+}
+
+module.exports = function setupSockets(io, gameLoop = startGameLoop) {
   io.on('connection', (socket) => {
     console.log(`Joueur connecté : ${socket.id}`);
 
-    // Enregistre l'arrivée d'un joueur dans le salon (pas encore prêt) et désigne l'hôte s'il crée le salon
-    socket.on('enterRoom', (data = {}) => {
-      const { roomId, pseudo, color, asCreator } = data;
-      if (!roomId) return;
-
-      const game = getOrCreateRoom(roomId);
-      if (game.state.status !== 'WAITING') {
-        socket.emit('roomError', {
-          message: 'Une partie est déjà en cours dans ce salon.',
-        });
+    socket.on('createRoom', (data = {}, ack) => {
+      const roomId = normalizeRoomId(data?.roomId);
+      if (!roomId) {
+        const message = 'Code de salon invalide.';
+        const context = { roomId: data?.roomId, operation: 'createRoom', requestId: data?.requestId };
+        sendRoomError(socket, message, context);
+        acknowledge(ack, { ok: false, message, ...context });
         return;
       }
 
-      socket.join(roomId);
-      socket.data.pseudo = pseudo || socket.data.pseudo || 'Joueur';
-      socket.data.roomId = roomId;
+      const existing = activeGames.get(roomId);
+      if (existing) {
+        const isCreatorRetry =
+          existing.state.status === 'WAITING' &&
+          existing.hostId === socket.id &&
+          existing.lobbyMembers[socket.id] &&
+          socket.data.generationId === existing.generationId;
+        if (isCreatorRetry) {
+          acknowledge(ack, {
+            ok: true,
+            roomId,
+            generationId: existing.generationId,
+            roomState: getRoomState(existing),
+          });
+          return;
+        }
 
-      if (asCreator || !game.hostId) {
-        game.hostId = socket.id;
-      }
-
-      const members = ensureRoomMembers(game);
-      const existing = members[socket.id];
-      members[socket.id] = {
-        id: socket.id,
-        pseudo: pseudo || existing?.pseudo || 'Joueur',
-        color: color || existing?.color || 'white',
-        ready: Boolean(existing?.ready),
-      };
-
-      broadcastRoomState(io, roomId);
-    });
-
-    // Déclare le créateur du salon dès sa création
-    socket.on('createRoom', (data = {}) => {
-      const { roomId, pseudo, color } = data;
-      if (!roomId) return;
-
-      const game = getOrCreateRoom(roomId);
-      if (game.state.status !== 'WAITING') {
-        socket.emit('roomError', {
-          message: 'Une partie est déjà en cours dans ce salon.',
-        });
+        const message = 'Ce code de salon est déjà utilisé.';
+        const context = { roomId, operation: 'createRoom', requestId: data?.requestId };
+        sendRoomError(socket, message, context);
+        acknowledge(ack, { ok: false, message, ...context });
         return;
       }
 
-      socket.join(roomId);
-      socket.data.pseudo = pseudo || socket.data.pseudo || 'Hôte';
-      socket.data.roomId = roomId;
-
-      game.hostId = socket.id;
-
-      const members = ensureRoomMembers(game);
-      members[socket.id] = {
-        id: socket.id,
-        pseudo: pseudo || members[socket.id]?.pseudo || 'Hôte',
-        color: color || members[socket.id]?.color || 'white',
-        ready: Boolean(members[socket.id]?.ready),
-      };
-
-      console.log(`Salon ${roomId} créé par ${socket.data.pseudo} (hôte)`);
-      broadcastRoomState(io, roomId);
-    });
-
-    // Marque le joueur comme prêt uniquement si le salon est en attente (WAITING)
-    socket.on('joinRoom', (data = {}) => {
-      const { roomId, pseudo, color, asCreator } = data;
-      if (!roomId) return;
-
-      const game = getOrCreateRoom(roomId);
-
-      // Refuse l'entrée d'un nouveau joueur si la partie est déjà lancée
-      if (game.state.status !== 'WAITING') {
-        socket.emit('roomError', {
-          message: 'Impossible de rejoindre : la partie est déjà en cours.',
-        });
-        return;
-      }
-
-      socket.join(roomId);
-      socket.data.pseudo = pseudo;
-      socket.data.roomId = roomId;
-
-      if (asCreator || !game.hostId) {
-        game.hostId = socket.id;
-      }
-
-      const members = ensureRoomMembers(game);
-      members[socket.id] = {
-        id: socket.id,
-        pseudo,
-        color: color || 'white',
-        ready: true,
-      };
-
-      game.addPlayer(socket.id, pseudo, color);
-
-      const readyCount = getReadyCount(game);
-      console.log(`${pseudo} (${color || 'white'}) est prêt dans la room ${roomId} (${readyCount}/4)`);
-
-      broadcastRoomState(io, roomId, `${pseudo} est prêt !`);
-    });
-
-    // Lance la partie uniquement si l'hôte en fait la demande avec au moins 2 joueurs prêts
-    socket.on('startGame', (data) => {
-      const roomId = data?.roomId || socket.data.roomId;
-      const game = activeGames[roomId];
-      if (!game || game.state.status !== 'WAITING') return;
-
-      const readyCount = getReadyCount(game);
-      if (game.hostId !== socket.id || readyCount < 2) return;
-
-      io.to(roomId).emit('gameReady', {
-        message: 'La partie commence !',
-        gameState: game.state,
+      const game = createGame(roomId, socket.id);
+      registerGame(game);
+      const message = admitSocket(io, socket, game, {
+        pseudo: data?.pseudo || 'Hôte',
+        color: data?.color || 'white',
+        ready: false,
       });
 
-      startGameLoop(io, game);
+      if (message) {
+        activeGames.delete(roomId);
+        gamesByGeneration.delete(game.generationId);
+        const context = { roomId, operation: 'createRoom', requestId: data?.requestId };
+        sendRoomError(socket, message, context);
+        acknowledge(ack, { ok: false, message, ...context });
+        return;
+      }
+
+      console.log(`Salon ${roomId} créé par ${socket.data.pseudo} (hôte)`);
+      broadcastRoomState(io, game);
+      acknowledge(ack, {
+        ok: true,
+        roomId,
+        generationId: game.generationId,
+        roomState: getRoomState(game),
+      });
     });
 
-    // Départ volontaire via le bouton Quitter
-    socket.on('leaveRoom', (data) => {
-      const roomId = data?.roomId || socket.data.roomId;
-      removePlayerFromRoom(io, socket, roomId);
+    socket.on('enterRoom', (data = {}, ack) => {
+      const roomId = normalizeRoomId(data?.roomId);
+      const context = {
+        roomId: roomId || data?.roomId,
+        generationId: data?.generationId,
+        operation: 'enterRoom',
+        requestId: data?.requestId,
+      };
+      const game = roomId
+        ? data?.generationId
+          ? gamesByGeneration.get(data.generationId)
+          : activeGames.get(roomId)
+        : null;
+
+      if (!game || game.roomId !== roomId || activeGames.get(roomId) !== game) {
+        const message = 'Ce salon est introuvable.';
+        sendRoomError(socket, message, context);
+        acknowledge(ack, { ok: false, message, ...context });
+        return;
+      }
+      if (game.state.status !== 'WAITING') {
+        const message = 'Une partie est déjà en cours dans ce salon.';
+        sendRoomError(socket, message, context);
+        acknowledge(ack, { ok: false, message, ...context });
+        return;
+      }
+
+      const message = admitSocket(io, socket, game, {
+        pseudo: data?.pseudo,
+        color: data?.color,
+        ready: false,
+      });
+      if (message) {
+        sendRoomError(socket, message, context);
+        acknowledge(ack, { ok: false, message, ...context });
+        return;
+      }
+
+      broadcastRoomState(io, game);
+
+      finalizePendingReplay(io, game, socket);
+
+      acknowledge(ack, {
+        ok: true,
+        roomId,
+        generationId: game.generationId,
+        roomState: getRoomState(game),
+        requestId: data?.requestId,
+      });
     });
 
-    // Déplacement du joueur
+    socket.on('joinRoom', (data = {}, ack) => {
+      const roomId = normalizeRoomId(data?.roomId || socket.data.roomId);
+      const context = {
+        roomId: roomId || data?.roomId,
+        generationId: data?.generationId || socket.data.generationId,
+        operation: 'joinRoom',
+      };
+      const game = roomId
+        ? data?.generationId
+          ? gamesByGeneration.get(data.generationId)
+          : socket.data.generationId
+            ? gamesByGeneration.get(socket.data.generationId)
+            : activeGames.get(roomId)
+        : null;
+
+      if (!game || game.roomId !== roomId || activeGames.get(roomId) !== game) {
+        const message = 'Ce salon est introuvable.';
+        sendRoomError(socket, message, context);
+        acknowledge(ack, { ok: false, message, ...context });
+        return;
+      }
+      if (game.state.status !== 'WAITING') {
+        const message = 'Impossible de rejoindre : la partie est déjà lancée.';
+        sendRoomError(socket, message, context);
+        acknowledge(ack, { ok: false, message, ...context });
+        return;
+      }
+
+      const members = ensureRoomMembers(game);
+      const alreadyReady = Boolean(members[socket.id]?.ready && game.state.players[socket.id]);
+      if (alreadyReady) {
+        finalizePendingReplay(io, game, socket);
+        acknowledge(ack, { ok: true, roomId, generationId: game.generationId });
+        return;
+      }
+
+      const pseudo = data?.pseudo || socket.data.pseudo || 'Joueur';
+      const color = data?.color || 'white';
+      const message = admitSocket(io, socket, game, { pseudo, color, ready: true });
+      if (message) {
+        sendRoomError(socket, message, context);
+        acknowledge(ack, { ok: false, message, ...context });
+        return;
+      }
+
+      if (!game.state.players[socket.id]) {
+        game.addPlayer(socket.id, pseudo, color);
+      }
+
+      const readyCount = getReadyCount(game);
+      console.log(`${pseudo} (${color}) est prêt dans la room ${roomId} (${readyCount}/4)`);
+      broadcastRoomState(io, game, `${pseudo} est prêt !`);
+      finalizePendingReplay(io, game, socket);
+      acknowledge(ack, { ok: true, roomId, generationId: game.generationId });
+    });
+
+    socket.on('replayRoom', (data = {}, ack) => {
+      const roomId = normalizeRoomId(data?.roomId);
+      const generationId = data?.generationId;
+      const sourceGame = generationId ? gamesByGeneration.get(generationId) : null;
+
+      if (
+        !roomId ||
+        !sourceGame ||
+        sourceGame.roomId !== roomId ||
+        socket.data.roomId !== roomId ||
+        socket.data.generationId !== generationId ||
+        !sourceGame.lobbyMembers[socket.id] ||
+        sourceGame.hostId !== socket.id ||
+        sourceGame.state.status !== 'ENDED'
+      ) {
+        acknowledge(ack, { ok: false, message: 'Seul l’hôte du salon terminé peut relancer une partie.' });
+        return;
+      }
+
+      if (sourceGame.replayGenerationId) {
+        const existingGeneration = gamesByGeneration.get(sourceGame.replayGenerationId);
+        if (existingGeneration && existingGeneration.replayCreatorId === socket.id) {
+          acknowledge(ack, {
+            ok: true,
+            roomId,
+            previousGenerationId: generationId,
+            generationId: existingGeneration.generationId,
+          });
+          return;
+        }
+      }
+
+      if (activeGames.get(roomId) !== sourceGame) {
+        acknowledge(ack, { ok: false, message: 'Une nouvelle génération existe déjà pour ce salon.' });
+        return;
+      }
+
+      const nextGame = createGame(roomId, socket.id);
+      nextGame.pendingReplay = true;
+      nextGame.replayFromGenerationId = sourceGame.generationId;
+      nextGame.replaySourceGame = sourceGame;
+      nextGame.replayCreatorId = socket.id;
+      sourceGame.replayGenerationId = nextGame.generationId;
+      registerGame(nextGame);
+      socket.data.pendingReplayGenerationId = nextGame.generationId;
+
+      acknowledge(ack, {
+        ok: true,
+        roomId,
+        previousGenerationId: generationId,
+        generationId: nextGame.generationId,
+      });
+    });
+
+    socket.on('startGame', (data = {}) => {
+      const roomId = normalizeRoomId(data?.roomId || socket.data.roomId);
+      const generationId = data?.generationId || socket.data.generationId;
+      const game = generationId ? gamesByGeneration.get(generationId) : null;
+      if (
+        !game ||
+        game.roomId !== roomId ||
+        activeGames.get(roomId) !== game ||
+        socket.data.roomId !== roomId ||
+        socket.data.generationId !== game.generationId ||
+        !socket.rooms.has(game.socketRoomId) ||
+        !game.lobbyMembers[socket.id] ||
+        game.state.status !== 'WAITING' ||
+        game.hostId !== socket.id ||
+        getReadyCount(game) < 2
+      ) {
+        return;
+      }
+
+      io.to(game.socketRoomId).emit('gameReady', {
+        message: 'La partie commence !',
+        generationId: game.generationId,
+        gameState: game.state,
+      });
+      gameLoop(io, game);
+    });
+
+    socket.on('leaveRoom', (data = {}) => {
+      const game = getRoomForRequest(data, socket, false);
+      if (game && socket.data.generationId === game.generationId) {
+        removePlayerFromRoom(io, socket, game);
+      }
+    });
+
     socket.on('playerMove', (direction) => {
-      const roomId = socket.data.roomId;
-      if (!roomId || !activeGames[roomId]) return;
-      activeGames[roomId].processMove(socket.id, direction);
+      const game = getRoomForRequest({}, socket, false);
+      if (!game || game.state.status !== 'PLAYING') return;
+      game.processMove(socket.id, direction);
     });
 
-    // Pose d'une bombe
     socket.on('placeBomb', () => {
-      const roomId = socket.data.roomId;
-      if (!roomId || !activeGames[roomId]) return;
-      activeGames[roomId].placeBomb(socket.id);
+      const game = getRoomForRequest({}, socket, false);
+      if (!game || game.state.status !== 'PLAYING') return;
+      game.placeBomb(socket.id);
     });
 
-    // Fermeture de l'onglet ou rafraîchissement (F5)
     socket.on('disconnect', () => {
       console.log(`Joueur déconnecté : ${socket.id}`);
-      removePlayerFromRoom(io, socket, socket.data.roomId);
+
+      const pendingGeneration = socket.data.pendingReplayGenerationId
+        ? gamesByGeneration.get(socket.data.pendingReplayGenerationId)
+        : null;
+      if (pendingGeneration) cancelPendingReplay(io, pendingGeneration);
+
+      const game = getRoomForRequest({}, socket, false);
+      if (game) removePlayerFromRoom(io, socket, game);
     });
   });
 };
