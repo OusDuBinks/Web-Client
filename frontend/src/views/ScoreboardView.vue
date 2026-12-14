@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { RouterLink } from 'vue-router'
 import { fetchHistory, fetchTopScores } from '@/services/api'
 import { DEMO_GAMES, DEMO_PLAYERS } from '@/services/demoData'
 import {
@@ -12,6 +13,7 @@ import {
   sortPlayers,
 } from '@/utils/scoreboard'
 import { formatDate, formatDuration, formatPercent } from '@/utils/format'
+import PixelTrophy from '@/components/pixel/PixelTrophy.vue'
 
 const REFRESH_MS = 30_000
 
@@ -44,7 +46,15 @@ const visiblePlayers = computed(() =>
   sortPlayers(filterByPseudo(players.value, query.value), sortKey.value, sortDir.value),
 )
 const visibleGames = computed(() => filterGamesByPseudo(games.value, query.value))
-const podium = computed(() => players.value.filter((p) => p.rank <= 3 && p.wins > 0).slice(0, 3))
+// Trois coupes en haut du tableau, dans l'ordre visuel argent - or - bronze
+const trophies = computed(() => {
+  const top = players.value.filter((p) => p.wins > 0)
+  return [
+    { variant: 'silver', place: 2, player: top[1] },
+    { variant: 'gold', place: 1, player: top[0] },
+    { variant: 'bronze', place: 3, player: top[2] },
+  ]
+})
 const sortLabel = computed(() => columns.find((c) => c.key === sortKey.value)?.label ?? '')
 
 function errorMessage(err) {
@@ -113,8 +123,9 @@ function sortIcon(key) {
   return sortDir.value === 'asc' ? '▲' : '▼'
 }
 
-function medal(rank) {
-  return ['🥇', '🥈', '🥉'][rank - 1] ?? rank
+// Rang sur deux chiffres, comme sur un tableau d'arcade : 1 -> "01"
+function formatRank(rank) {
+  return String(rank).padStart(2, '0')
 }
 
 function onTabKeydown(event) {
@@ -140,30 +151,46 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="container scoreboard">
-    <header class="sb-header">
-      <div>
-        <h1>🏆 Tableau des scores</h1>
+    <h1 class="board-title">Classement</h1>
+
+    <!-- Panneau à contour pixel qui contient tout le tableau des scores -->
+    <div class="card board">
+      <RouterLink :to="{ name: 'home' }" class="close" aria-label="Fermer et revenir à l'accueil">
+        <span aria-hidden="true">✕</span>
+      </RouterLink>
+
+      <!-- Les trois premiers du classement -->
+      <ol class="trophies" aria-label="Podium">
+        <li v-for="t in trophies" :key="t.variant" class="trophy" :class="t.variant">
+          <PixelTrophy :variant="t.variant" :size="t.variant === 'gold' ? 64 : 48" />
+          <span class="trophy-name">
+            <span class="visually-hidden">Place {{ t.place }} :</span>
+            {{ t.player?.pseudo ?? '—' }}
+          </span>
+        </li>
+      </ol>
+
+      <div class="board-meta">
         <p class="muted">Statistiques enregistrées dans MongoDB à la fin de chaque partie.</p>
+        <div class="sb-refresh">
+          <span v-if="lastUpdate && !demoMode" class="muted small">
+            Mis à jour à {{ lastUpdate.toLocaleTimeString('fr-FR') }}
+          </span>
+          <button type="button" class="btn btn-secondary btn-sm" :disabled="loading" @click="load">
+            <span aria-hidden="true">↻</span> Actualiser
+          </button>
+        </div>
       </div>
-      <div class="sb-refresh">
-        <span v-if="lastUpdate && !demoMode" class="muted small">
-          Mis à jour à {{ lastUpdate.toLocaleTimeString('fr-FR') }}
-        </span>
-        <button type="button" class="btn btn-secondary btn-sm" :disabled="loading" @click="load">
-          <span aria-hidden="true">↻</span> Actualiser
-        </button>
-      </div>
-    </header>
 
     <p v-if="demoMode" class="notice" role="status">
       Mode démonstration : données fictives affichées car l'API des scores n'a pas répondu.
     </p>
 
-    <section v-if="!players.length && loading" class="card state" role="status">
+    <section v-if="!players.length && loading" class="state" role="status">
       Chargement du classement…
     </section>
 
-    <section v-else-if="!players.length && rankingError" class="card state" role="alert">
+    <section v-else-if="!players.length && rankingError" class="state" role="alert">
       <p>Impossible de charger le classement ({{ rankingError }}).</p>
       <div class="state-actions">
         <button type="button" class="btn btn-primary" @click="load">Réessayer</button>
@@ -174,15 +201,6 @@ onBeforeUnmount(() => {
     </section>
 
     <template v-else>
-      <!-- Podium des 3 meilleurs joueurs -->
-      <ol v-if="podium.length && !query" class="podium" aria-label="Podium">
-        <li v-for="p in podium" :key="p.id" class="podium-step" :class="`rank-${p.rank}`">
-          <span class="podium-medal" aria-hidden="true">{{ medal(p.rank) }}</span>
-          <strong class="podium-name">{{ p.pseudo }}</strong>
-          <span class="muted">{{ p.wins }} victoire{{ p.wins > 1 ? 's' : '' }}</span>
-        </li>
-      </ol>
-
       <!-- Onglets Classement / Historique et barre de recherche -->
       <div class="toolbar">
         <div class="tabs" role="tablist" aria-label="Vues du tableau des scores" @keydown="onTabKeydown">
@@ -217,7 +235,7 @@ onBeforeUnmount(() => {
             v-model="query"
             class="input"
             type="search"
-            placeholder="🔍 Rechercher un pseudo…"
+            placeholder="Rechercher un pseudo…"
             autocomplete="off"
           />
         </div>
@@ -250,15 +268,16 @@ onBeforeUnmount(() => {
             </thead>
             <tbody>
               <tr v-for="p in visiblePlayers" :key="p.id" :class="{ top: p.rank <= 3 && p.wins > 0 }">
-                <td class="numeric rank" data-label="Rang">{{ p.wins > 0 ? medal(p.rank) : p.rank }}</td>
+                <td class="numeric rank" data-label="Rang">
+                  {{ formatRank(p.rank) }}
+                </td>
                 <th scope="row" class="pseudo" data-label="Joueur">{{ p.pseudo }}</th>
-                <td class="numeric" data-label="Victoires"><strong>{{ p.wins }}</strong></td>
+                <td class="numeric" data-label="Victoires">
+                  <strong>{{ p.wins }}</strong>
+                </td>
                 <td class="numeric" data-label="Parties">{{ p.gamesPlayed }}</td>
                 <td class="numeric" data-label="% victoires">
-                  <span class="rate">
-                    <span class="rate-bar" :style="{ width: `${p.winRate * 100}%` }" aria-hidden="true"></span>
-                    {{ formatPercent(p.winRate) }}
-                  </span>
+                  {{ formatPercent(p.winRate) }}
                 </td>
                 <td class="numeric" data-label="Éliminations">{{ p.kills }}</td>
                 <td class="numeric" data-label="Bombes posées">{{ p.bombsPlaced }}</td>
@@ -299,7 +318,7 @@ onBeforeUnmount(() => {
                   </ul>
                 </td>
                 <td data-label="Vainqueur">
-                  <strong v-if="g.winner">🏆 {{ g.winner }}</strong>
+                  <strong v-if="g.winner">{{ g.winner }}</strong>
                   <span v-else class="muted">Égalité</span>
                 </td>
               </tr>
@@ -313,21 +332,90 @@ onBeforeUnmount(() => {
         </div>
       </section>
     </template>
+    </div>
   </div>
 </template>
 
 <style scoped>
-.sb-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-end;
-  flex-wrap: wrap;
-  gap: 1rem;
-  margin-bottom: 1.5rem;
+.board-title {
+  margin-bottom: 1rem;
+  text-align: center;
 }
 
-.sb-header p {
+.board {
+  position: relative;
+  max-width: 1000px;
+  margin-inline: auto;
+}
+
+/* Bouton fermer : carré noir dans le coin, comme sur une fenêtre rétro */
+.close {
+  position: absolute;
+  top: -18px;
+  right: -18px;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 3px solid var(--ink);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 1.1rem;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.close:hover {
+  background: var(--ink);
+  color: #ffffff;
+}
+
+/* ---------- Coupes ---------- */
+
+.trophies {
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  gap: clamp(1rem, 5vw, 2.5rem);
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto 1.25rem;
+  padding: 1rem 1.75rem 0.75rem;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  list-style: none;
+}
+
+.trophy {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.trophy-name {
+  max-width: 9rem;
+  overflow: hidden;
+  font-size: 0.75rem;
+  font-weight: 800;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.board-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  margin-bottom: 1rem;
+}
+
+.board-meta p {
   margin: 0;
+  font-size: 0.85rem;
 }
 
 .sb-refresh {
@@ -337,16 +425,16 @@ onBeforeUnmount(() => {
 }
 
 .small {
-  font-size: 0.85rem;
+  font-size: 0.8rem;
 }
 
 .notice {
-  margin-bottom: 1.5rem;
+  margin-bottom: 1rem;
 }
 
 .state {
+  padding: 2rem 1rem;
   text-align: center;
-  padding-block: 2.5rem;
 }
 
 .state-actions {
@@ -356,53 +444,7 @@ onBeforeUnmount(() => {
   gap: 0.75rem;
 }
 
-.podium {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  align-items: end;
-  gap: 1rem;
-  margin: 0 0 2rem;
-  padding: 0;
-  list-style: none;
-}
-
-.podium-step {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.2rem;
-  padding: 1rem 0.5rem;
-  border-radius: var(--radius) var(--radius) 0 0;
-  background: linear-gradient(to top, var(--surface), var(--surface-2));
-  border: 1px solid var(--border);
-  border-bottom: 4px solid var(--accent);
-  text-align: center;
-}
-
-.rank-1 {
-  order: 2;
-  min-height: 160px;
-  border-bottom-color: var(--accent-2);
-}
-
-.rank-2 {
-  order: 1;
-  min-height: 130px;
-}
-
-.rank-3 {
-  order: 3;
-  min-height: 110px;
-}
-
-.podium-medal {
-  font-size: 2rem;
-}
-
-.podium-name {
-  font-size: 1.05rem;
-  overflow-wrap: anywhere;
-}
+/* ---------- Onglets et recherche ---------- */
 
 .toolbar {
   display: flex;
@@ -415,80 +457,92 @@ onBeforeUnmount(() => {
 
 .tabs {
   display: inline-flex;
-  padding: 0.25rem;
-  border-radius: var(--radius-sm);
-  background: var(--surface);
-  border: 1px solid var(--border);
+  border: 3px solid var(--ink);
 }
 
 .tabs button {
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
+  gap: 0.45rem;
   min-height: 40px;
-  padding: 0.4rem 1rem;
+  padding: 0.4rem 0.9rem;
   border: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--muted);
+  background: var(--surface);
+  color: var(--ink);
   font: inherit;
-  font-weight: 650;
+  font-size: 0.8rem;
+  font-weight: 800;
+  text-transform: uppercase;
   cursor: pointer;
 }
 
+.tabs button + button {
+  border-left: 3px solid var(--ink);
+}
+
 .tabs button[aria-selected='true'] {
-  background: var(--accent);
-  color: #1d1205;
+  background: var(--ink);
+  color: #ffffff;
 }
 
 .tabs button[aria-selected='true'] .badge {
-  background: rgb(0 0 0 / 0.15);
-  border-color: transparent;
-  color: inherit;
+  background: #ffffff;
+  color: var(--ink);
 }
 
 .search {
-  flex: 0 1 320px;
+  flex: 0 1 300px;
 }
+
+/* ---------- Tableau : une ligne grise par joueur ---------- */
 
 .table-wrap {
   overflow-x: auto;
-  border-radius: var(--radius);
-  border: 1px solid var(--border);
-  background: var(--surface);
 }
 
 .sb-table {
   width: 100%;
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0 8px; /* espace entre les lignes grises */
   font-variant-numeric: tabular-nums;
 }
 
 .sb-table th,
 .sb-table td {
-  padding: 0.75rem 1rem;
+  padding: 0.6rem 0.9rem;
   text-align: left;
-  border-bottom: 1px solid var(--border);
   vertical-align: middle;
 }
 
 .sb-table thead th {
-  position: sticky;
-  top: 0;
-  background: var(--surface-2);
+  padding-block: 0.25rem;
   color: var(--muted);
-  font-size: 0.8rem;
+  font-size: 0.7rem;
+  font-weight: 800;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
   white-space: nowrap;
 }
 
-.sb-table tbody tr:last-child > * {
-  border-bottom: 0;
+.sb-table tbody tr > * {
+  background: var(--surface-2);
+  font-size: 0.9rem;
 }
 
-.sb-table tbody tr:hover {
-  background: rgb(255 255 255 / 0.03);
+.sb-table tbody tr > :first-child {
+  border-radius: var(--radius-sm) 0 0 var(--radius-sm);
+}
+
+.sb-table tbody tr > :last-child {
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+}
+
+.sb-table tbody tr:hover > * {
+  background: var(--surface-3);
+}
+
+/* Le premier du classement est surligné en or */
+.sb-table tbody tr.top:first-child > * {
+  background: #fbe9a8;
 }
 
 .sb-table .numeric {
@@ -498,59 +552,38 @@ onBeforeUnmount(() => {
 .sort-btn {
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
+  gap: 0.3rem;
   padding: 0;
   border: 0;
   background: none;
   color: inherit;
   font: inherit;
   text-transform: inherit;
-  letter-spacing: inherit;
   cursor: pointer;
 }
 
 .sort-btn:hover {
-  color: var(--text);
+  color: var(--ink);
 }
 
 .sort-icon {
-  opacity: 0.45;
+  opacity: 0.4;
 }
 
 .sort-icon.active {
   opacity: 1;
-  color: var(--accent);
-}
-
-.pseudo {
-  font-weight: 650;
-  overflow-wrap: anywhere;
+  color: var(--ink);
 }
 
 .rank {
-  font-size: 1.1rem;
-  width: 4.5rem;
+  width: 4rem;
+  font-weight: 800;
 }
 
-tr.top .pseudo {
-  color: var(--accent-2);
-}
-
-.rate {
-  position: relative;
-  display: inline-block;
-  min-width: 5.5rem;
-  padding-bottom: 6px;
-}
-
-.rate-bar {
-  position: absolute;
-  left: 0;
-  bottom: 0;
-  height: 3px;
-  max-width: 100%;
-  border-radius: 2px;
-  background: var(--success);
+.pseudo {
+  font-weight: 800;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
 }
 
 .empty-row td {
@@ -569,35 +602,38 @@ tr.top .pseudo {
 }
 
 .chips li {
-  padding: 0.1rem 0.55rem;
-  border-radius: 999px;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  font-size: 0.85rem;
+  padding: 0.05rem 0.5rem;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  font-size: 0.8rem;
 }
 
 .chips li.winner {
-  border-color: var(--accent-2);
-  color: var(--accent-2);
+  background: var(--gold);
+  font-weight: 800;
 }
 
-/* Adaptation mobile : transforme les lignes du tableau en cartes */
+/* ---------- Responsive (UI-05) : chaque ligne devient une petite carte grise ---------- */
+
 @media (max-width: 680px) {
-  .podium {
-    gap: 0.5rem;
+  .close {
+    top: -14px;
+    right: -14px;
+    width: 34px;
+    height: 34px;
   }
 
-  .podium-medal {
-    font-size: 1.5rem;
+  .trophies {
+    padding-inline: 1rem;
+  }
+
+  .trophy-name {
+    max-width: 5.5rem;
   }
 
   .toolbar {
     flex-direction: column;
     align-items: stretch;
-  }
-
-  .tabs {
-    display: flex;
   }
 
   .tabs button {
@@ -607,12 +643,6 @@ tr.top .pseudo {
 
   .search {
     flex-basis: auto;
-  }
-
-  .table-wrap {
-    overflow: visible;
-    border: 0;
-    background: none;
   }
 
   .sb-table thead {
@@ -632,60 +662,75 @@ tr.top .pseudo {
   .sb-table tbody tr {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 0.25rem 1rem;
-    margin-bottom: 0.75rem;
-    padding: 0.9rem 1rem;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    background: var(--surface);
+    gap: 0 1rem;
+    margin-bottom: 0.6rem;
+    padding: 0.6rem 0.8rem;
+    border-radius: var(--radius-sm);
+    background: var(--surface-2);
   }
 
-  .sb-table tbody tr > * {
+  .sb-table tbody tr > *,
+  .sb-table tbody tr > :first-child,
+  .sb-table tbody tr > :last-child {
     display: flex;
     justify-content: space-between;
     gap: 0.5rem;
-    padding: 0.25rem 0;
-    border: 0;
+    padding: 0.15rem 0;
+    border-radius: 0;
+    background: none;
     text-align: right;
+  }
+
+  .sb-table tbody tr.top:first-child {
+    background: #fbe9a8;
+  }
+
+  .sb-table tbody tr.top:first-child > * {
+    background: none;
   }
 
   .sb-table tbody tr > *::before {
     content: attr(data-label);
     color: var(--muted);
-    font-size: 0.8rem;
-    font-weight: 500;
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: none;
     text-align: left;
   }
 
+  /* Rang + pseudo en tête de carte : « 01  BOMBIX » */
+  .ranking-table .rank,
   .ranking-table .pseudo {
     grid-column: 1 / -1;
-    order: -1;
-    font-size: 1.1rem;
-    text-align: left;
-  }
-
-  .ranking-table .pseudo::before {
-    content: none;
+    justify-content: flex-start;
   }
 
   .ranking-table .rank {
-    width: auto;
     order: -2;
-    grid-column: 1 / -1;
+    width: auto;
+  }
+
+  .ranking-table .pseudo {
+    order: -1;
+    margin-bottom: 0.25rem;
+    font-size: 1rem;
+  }
+
+  .ranking-table .rank::before,
+  .ranking-table .pseudo::before {
+    content: none;
   }
 
   .history-table td[data-label='Joueurs'] {
     grid-column: 1 / -1;
     flex-direction: column;
-    text-align: left;
+    align-items: flex-start;
   }
 
-  .sb-table .empty-row {
-    display: block;
-  }
-
+  .sb-table .empty-row,
   .sb-table .empty-row td {
     display: block;
+    background: none;
     text-align: center;
   }
 

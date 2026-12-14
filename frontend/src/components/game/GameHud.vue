@@ -87,10 +87,9 @@ const aliveCount = computed(() => players.value.filter((p) => p.isAlive).length)
   display: flex;
   align-items: center;
   gap: 1rem;
-  padding: 0.6rem 1rem;
-  border-radius: var(--radius);
+  padding: 0.5rem 0.9rem;
+  border: 3px solid var(--ink);
   background: var(--surface);
-  border: 1px solid var(--border);
 }
 
 .timer {
@@ -98,29 +97,25 @@ const aliveCount = computed(() => players.value.filter((p) => p.isAlive).length)
   align-items: center;
   gap: 0.4rem;
   font-family: var(--font-mono);
-  font-size: 1.6rem;
+  font-size: 1.5rem;
   font-weight: 700;
 }
 
+/* Sous 30 s le chrono passe en rouge (sans clignoter) */
 .timer.urgent {
   color: var(--danger);
-  animation: pulse 1s ease-in-out infinite;
-}
-
-@keyframes pulse {
-  50% {
-    opacity: 0.55;
-  }
 }
 
 .room {
   flex: 1;
   margin: 0;
   color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 700;
 }
 
 .room strong {
-  color: var(--accent-2);
+  color: var(--ink);
   font-family: var(--font-mono);
 }
 
@@ -131,25 +126,25 @@ const aliveCount = computed(() => players.value.filter((p) => p.isAlive).length)
 .players {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-  gap: 0.6rem;
+  gap: 0.5rem;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
+/* Une ligne grise par joueur, bord gauche à sa couleur */
 .player {
   display: grid;
-  gap: 0.4rem;
-  padding: 0.6rem 0.8rem;
+  gap: 0.3rem;
+  padding: 0.5rem 0.75rem;
+  border-left: 6px solid var(--player-color);
   border-radius: var(--radius-sm);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-left: 5px solid var(--player-color);
-  transition: opacity 0.3s;
+  background: var(--surface-2);
 }
 
 .player.me {
-  box-shadow: 0 0 0 2px rgb(255 138 31 / 0.5);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 3px var(--ink);
 }
 
 .player.dead {
@@ -172,19 +167,21 @@ const aliveCount = computed(() => players.value.filter((p) => p.isAlive).length)
 }
 
 .name {
-  font-weight: 700;
   overflow: hidden;
+  font-size: 0.85rem;
+  font-weight: 800;
   text-overflow: ellipsis;
+  text-transform: uppercase;
   white-space: nowrap;
 }
 
 .you {
-  padding: 0 0.4rem;
-  border-radius: 999px;
-  background: var(--accent);
-  color: #1d1205;
-  font-weight: 700;
-  font-size: 0.7rem;
+  padding: 0 0.35rem;
+  border-radius: var(--radius-sm);
+  background: var(--ink);
+  color: #ffffff;
+  font-size: 0.65rem;
+  font-weight: 800;
   text-transform: uppercase;
 }
 
@@ -198,14 +195,17 @@ const aliveCount = computed(() => players.value.filter((p) => p.isAlive).length)
   margin: 0;
   padding: 0;
   list-style: none;
-  font-family: var(--font-mono);
-  font-size: 0.9rem;
   color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 700;
 }
 
+/* Bonus ramassé : valeur sur fond or */
 .stats .boosted {
-  color: var(--accent-2);
-  font-weight: 700;
+  padding-inline: 0.25rem;
+  border-radius: 4px;
+  background: var(--gold);
+  color: var(--ink);
 }
 
 @media (max-width: 560px) {
@@ -217,12 +217,11 @@ const aliveCount = computed(() => players.value.filter((p) => p.isAlive).length)
   .room {
     order: 3;
     flex-basis: 100%;
-    font-size: 0.9rem;
   }
 
   .timer {
-    font-size: 1.3rem;
     margin-right: auto;
+    font-size: 1.25rem;
   }
 
   .players {

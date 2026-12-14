@@ -13,12 +13,16 @@ import { RouterLink } from 'vue-router'
 
 <style scoped>
 .not-found {
-  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
   padding-block: 3rem;
+  text-align: center;
 }
 
 .big {
-  font-size: 4rem;
   margin: 0;
+  font-size: 4rem;
 }
 </style>

@@ -93,32 +93,32 @@ const pseudoError = computed(() =>
   align-items: center;
   gap: 0.5rem;
   min-height: 44px;
-  padding: 0.5rem 0.7rem;
-  border: 2px solid var(--border);
+  padding: 0.45rem 0.7rem;
+  border: 3px solid transparent;
   border-radius: var(--radius-sm);
   background: var(--surface-2);
+  font-size: 0.85rem;
+  font-weight: 700;
   cursor: pointer;
-  font-weight: 600;
-  transition: border-color 0.15s;
 }
 
 .swatch:hover {
-  border-color: var(--muted);
+  background: var(--surface-3);
 }
 
 .swatch.selected {
-  border-color: var(--accent);
-  background: rgb(255 138 31 / 0.12);
+  border-color: var(--ink);
+  background: var(--surface);
 }
 
 /* Reporte le contour de focus clavier sur la case visible */
 .swatch:has(input:focus-visible) {
-  outline: 3px solid var(--accent-2);
+  outline: 3px solid var(--gold);
   outline-offset: 2px;
 }
 
 .swatch .color-dot {
-  width: 1.1rem;
-  height: 1.1rem;
+  width: 1rem;
+  height: 1rem;
 }
 </style>
