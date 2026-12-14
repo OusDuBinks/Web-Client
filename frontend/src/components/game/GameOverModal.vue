@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { playerColor } from '@/utils/colors'
+import PixelTrophy from '@/components/pixel/PixelTrophy.vue'
 
 const props = defineProps({
   result: { type: Object, required: true },
@@ -34,9 +35,11 @@ onMounted(() => primaryButton.value?.focus())
 
 <template>
   <div class="backdrop">
-    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="gameover-title" aria-describedby="gameover-text">
-      <p class="icon" aria-hidden="true">{{ headline.icon }}</p>
-      <h2 id="gameover-title" :class="{ win: result.iWon }">{{ headline.title }}</h2>
+    <div class="modal pixel-frame" role="dialog" aria-modal="true" aria-labelledby="gameover-title" aria-describedby="gameover-text">
+      <!-- Victoire : coupe d'or pixel ; sinon simple icône -->
+      <PixelTrophy v-if="result.iWon" :size="72" class="icon" />
+      <p v-else class="icon" aria-hidden="true">{{ headline.icon }}</p>
+      <h2 id="gameover-title">{{ headline.title }}</h2>
       <p id="gameover-text" class="muted">{{ headline.text }}</p>
 
       <!-- Liste ordonnée des joueurs de la manche -->
@@ -79,38 +82,32 @@ onMounted(() => primaryButton.value?.focus())
   display: grid;
   place-items: center;
   padding: 1rem;
-  background: rgb(8 9 14 / 0.75);
-  backdrop-filter: blur(3px);
-  animation: fade 0.25s ease-out;
+  background: rgb(17 17 17 / 0.55);
 }
 
+/* Fenêtre à contour pixel (mêmes coins en escalier que les panneaux) */
 .modal {
-  width: min(480px, 100%);
+  width: min(460px, 100% - 1rem);
   max-height: calc(100vh - 2rem);
   overflow-y: auto;
-  padding: 2rem 1.5rem 1.5rem;
-  border-radius: var(--radius);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  box-shadow: var(--shadow);
+  padding: 1.75rem 1.5rem 1.5rem;
   text-align: center;
-  animation: pop 0.3s ease-out;
 }
 
 .icon {
-  margin: 0;
-  font-size: 3.5rem;
+  display: block;
+  margin: 0 auto 0.75rem;
+  font-size: 3rem;
   line-height: 1;
 }
 
 h2 {
-  margin-top: 0.5rem;
-  font-size: 2rem;
-  color: var(--danger);
+  margin-bottom: 0.25rem;
+  font-size: 1.5rem;
 }
 
-h2.win {
-  color: var(--accent-2);
+#gameover-text {
+  margin: 0;
 }
 
 .ranking {
@@ -126,31 +123,31 @@ h2.win {
   display: flex;
   align-items: center;
   gap: 0.6rem;
-  padding: 0.5rem 0.75rem;
+  padding: 0.5rem 0.8rem;
   border-radius: var(--radius-sm);
   background: var(--surface-2);
 }
 
 .ranking li.me {
-  outline: 2px solid var(--accent);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 3px var(--ink);
 }
 
 .place {
-  width: 1.4rem;
-  font-family: var(--font-mono);
-  font-weight: 700;
-  color: var(--muted);
+  min-width: 1.6rem;
+  font-weight: 800;
 }
 
 .name {
   flex: 1;
-  font-weight: 650;
+  font-weight: 800;
+  text-transform: uppercase;
   overflow-wrap: anywhere;
 }
 
 .state {
-  font-size: 0.8rem;
   color: var(--muted);
+  font-size: 0.8rem;
 }
 
 .actions {
@@ -158,19 +155,6 @@ h2.win {
   flex-wrap: wrap;
   justify-content: center;
   gap: 0.5rem;
-}
-
-@keyframes fade {
-  from {
-    opacity: 0;
-  }
-}
-
-@keyframes pop {
-  from {
-    transform: scale(0.92);
-    opacity: 0;
-  }
 }
 
 @media (max-width: 420px) {

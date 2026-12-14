@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import ProfileForm from '@/components/ProfileForm.vue'
+import PixelTrophy from '@/components/pixel/PixelTrophy.vue'
 import { createRoom, saveProfile, session } from '@/stores/session'
 import { generateRoomCode, isValidPseudo, normalizeRoomCode } from '@/utils/format'
 
@@ -61,7 +62,7 @@ function joinExistingRoom() {
         <li><kbd>Espace</kbd> pour poser une bombe</li>
         <li>💣 🔥 ⚡ Ramassez les bonus cachés dans les briques</li>
       </ul>
-      <RouterLink :to="{ name: 'scoreboard' }" class="btn btn-secondary">🏆 Voir le classement</RouterLink>
+      <RouterLink :to="{ name: 'scoreboard' }" class="btn btn-secondary"><PixelTrophy :size="20" /> Voir le classement</RouterLink>
     </section>
 
     <!-- Formulaire de profil et boutons de création/accès aux salons -->
@@ -119,37 +120,43 @@ function joinExistingRoom() {
 
 .eyebrow {
   margin-bottom: 0.75rem;
-  color: var(--accent);
-  font-weight: 700;
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
-  letter-spacing: 0.08em;
-  font-size: 0.8rem;
 }
 
 .lead {
-  font-size: 1.1rem;
   max-width: 42ch;
+  font-size: 1.05rem;
 }
 
+/* Règles du jeu sur des lignes grises, comme le tableau des scores */
 .rules {
   display: grid;
-  gap: 0.5rem;
+  gap: 0.4rem;
   margin: 1.5rem 0;
   padding: 0;
   list-style: none;
 }
 
+.rules li {
+  padding: 0.5rem 0.8rem;
+  border-radius: var(--radius-sm);
+  background: rgb(255 255 255 / 0.6);
+  font-size: 0.9rem;
+}
+
 kbd {
   display: inline-block;
-  min-width: 1.8em;
+  min-width: 1.7em;
   margin-right: 0.2em;
-  padding: 0.1em 0.4em;
-  border: 1px solid var(--border);
-  border-bottom-width: 3px;
-  border-radius: 6px;
-  background: var(--surface-2);
+  padding: 0 0.35em;
+  border: 2px solid var(--ink);
+  background: var(--surface);
   font-family: var(--font-mono);
   font-size: 0.85em;
+  font-weight: 700;
   text-align: center;
 }
 
@@ -168,15 +175,17 @@ kbd {
   align-items: center;
   gap: 0.75rem;
   color: var(--muted);
-  font-size: 0.85rem;
+  font-size: 0.75rem;
+  font-weight: 800;
+  text-transform: uppercase;
 }
 
 .separator::before,
 .separator::after {
   content: '';
   flex: 1;
-  height: 1px;
-  background: var(--border);
+  height: 3px;
+  background: var(--surface-2);
 }
 
 .join-row {
@@ -185,9 +194,9 @@ kbd {
 }
 
 .code-input {
-  text-transform: uppercase;
-  letter-spacing: 0.15em;
   font-family: var(--font-mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
 }
 
 @media (max-width: 820px) {

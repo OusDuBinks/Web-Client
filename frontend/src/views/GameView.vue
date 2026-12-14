@@ -210,11 +210,11 @@ const openScoreboard = () => goTo('scoreboard')
   gap: 0.75rem;
   max-width: calc(100% - 2rem);
   padding: 0.6rem 1rem;
-  border-radius: var(--radius-sm);
-  background: rgb(18 20 29 / 0.9);
-  border: 1px solid var(--border);
-  font-weight: 650;
-  box-shadow: var(--shadow);
+  border: 3px solid var(--ink);
+  background: var(--surface);
+  font-size: 0.85rem;
+  font-weight: 800;
+  text-transform: uppercase;
 }
 
 .banner.danger {
@@ -225,15 +225,15 @@ const openScoreboard = () => goTo('scoreboard')
 .controls {
   margin: 0;
   text-align: center;
-  font-size: 0.9rem;
+  font-size: 0.85rem;
 }
 
 kbd {
   padding: 0.05em 0.4em;
-  border: 1px solid var(--border);
-  border-radius: 5px;
-  background: var(--surface-2);
+  border: 2px solid var(--ink);
+  background: var(--surface);
   font-family: var(--font-mono);
+  font-size: 0.85em;
 }
 
 @media (hover: none) and (pointer: coarse) {

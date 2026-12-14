@@ -263,19 +263,26 @@ async function copyLink() {
   margin-bottom: 1.5rem;
 }
 
-.eyebrow {
-  margin-bottom: 0.25rem;
-  color: var(--accent);
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  font-size: 0.8rem;
+.lobby-header h1 {
+  margin: 0;
 }
 
+.eyebrow {
+  margin-bottom: 0.3rem;
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* Code du salon dans une étiquette blanche à contour noir */
 .code {
+  display: inline-block;
+  padding: 0 0.35em;
+  border: 3px solid var(--ink);
+  background: var(--surface);
   font-family: var(--font-mono);
-  color: var(--accent-2);
-  letter-spacing: 0.1em;
+  letter-spacing: 0.08em;
 }
 
 .notice {
@@ -302,39 +309,41 @@ async function copyLink() {
 }
 
 .ready-badge {
-  border-color: var(--success);
-  color: var(--success);
   margin-left: auto;
+  background: #d8f3e1;
+  color: var(--success);
 }
 
 .pending-badge {
-  border-color: var(--muted);
-  color: var(--muted);
   margin-left: auto;
+  color: var(--muted);
 }
 
 .host-badge {
-  border-color: var(--accent-2);
-  color: var(--accent-2);
+  background: var(--gold);
 }
 
 .me {
   display: flex;
   align-items: center;
   gap: 1rem;
-  padding: 0.35rem 0;
+  padding: 0.75rem;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
 }
 
 .me > div {
   display: flex;
   flex-direction: column;
-  gap: 0.2rem;
+  gap: 0.15rem;
   flex: 1;
   min-width: 0;
 }
 
 .me-name {
-  font-size: 1.2rem;
+  font-size: 1.1rem;
+  font-weight: 800;
+  text-transform: uppercase;
   overflow-wrap: anywhere;
 }
 
@@ -342,28 +351,26 @@ async function copyLink() {
   display: grid;
   place-items: center;
   flex: none;
-  width: 3.25rem;
-  height: 3.25rem;
-  border-radius: 50%;
-  border: 3px solid rgb(0 0 0 / 0.35);
-  font-size: 1.5rem;
+  width: 3rem;
+  height: 3rem;
+  border: 3px solid var(--ink);
+  font-size: 1.4rem;
 }
 
 .ready-actions {
   display: grid;
   gap: 1rem;
   margin-top: 1.25rem;
-  padding-top: 1.25rem;
-  border-top: 1px solid var(--border);
 }
 
 .ready {
-  font-size: 1.1rem;
+  min-height: 52px;
+  font-size: 0.95rem;
 }
 
 .hint {
   margin: 0;
-  font-size: 0.9rem;
+  font-size: 0.85rem;
   text-align: center;
 }
 
@@ -373,21 +380,20 @@ async function copyLink() {
   gap: 0.6rem;
   margin: 0;
   color: var(--success);
-  font-weight: 600;
+  font-weight: 700;
 }
 
+/* Indicateur d'attente : petit carré qui clignote */
 .spinner {
-  width: 1rem;
-  height: 1rem;
-  border: 2px solid currentColor;
-  border-right-color: transparent;
-  border-radius: 50%;
-  animation: spin 0.8s linear infinite;
+  width: 0.8rem;
+  height: 0.8rem;
+  background: currentColor;
+  animation: blink 0.8s steps(2) infinite;
 }
 
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
+@keyframes blink {
+  50% {
+    opacity: 0;
   }
 }
 
@@ -412,21 +418,16 @@ async function copyLink() {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 0.75rem 1rem;
-  border-radius: var(--radius-sm);
-  background: var(--surface-2);
 }
 
 .count {
-  font-family: var(--font-mono);
-  font-size: 1.3rem;
-  font-weight: 700;
-  color: var(--accent-2);
+  font-size: 1.1rem;
+  font-weight: 800;
 }
 
 .ready-list {
   display: grid;
-  gap: 0.45rem;
+  gap: 0.4rem;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -436,10 +437,10 @@ async function copyLink() {
   display: flex;
   align-items: center;
   gap: 0.6rem;
-  padding: 0.55rem 0.85rem;
+  padding: 0.5rem 0.8rem;
   border-radius: var(--radius-sm);
   background: var(--surface-2);
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .activity-box {
@@ -452,18 +453,19 @@ async function copyLink() {
   margin: 0.5rem 0 0;
   padding: 0;
   list-style: none;
-  font-size: 0.9rem;
+  font-size: 0.85rem;
 }
 
 .logs li {
-  padding: 0.35rem 0;
-  border-bottom: 1px solid var(--border);
+  padding: 0.3rem 0;
+  border-bottom: 1px solid var(--surface-3);
 }
 
 .logs time {
+  margin-right: 0.4rem;
+  color: var(--muted);
   font-family: var(--font-mono);
   font-size: 0.8rem;
-  margin-right: 0.4rem;
 }
 
 @media (max-width: 760px) {
